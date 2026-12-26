@@ -155,7 +155,7 @@ public static class HnsState
             .FirstOrDefault(File.Exists);
     }
 
-    public static string? FindIncompleteWiiCompiledBuild(string buildDirectory)
+    public static string? FindIncompleteWiiCompiledBuild(string buildDirectory, string identity)
     {
         if (!Directory.Exists(buildDirectory))
             return null;
@@ -163,11 +163,27 @@ public static class HnsState
         return Directory
             .EnumerateDirectories(buildDirectory, "Build-*", SearchOption.TopDirectoryOnly)
             .OrderByDescending(static path => Path.GetFileName(path), StringComparer.Ordinal)
-            .FirstOrDefault(static path =>
-                File.Exists(Path.Combine(path, "HNS-Plus", "Install.ps1"))
+            .FirstOrDefault(path =>
+                MatchesSetup(path, identity)
+                && File.Exists(Path.Combine(path, "HNS-Plus", "Install.ps1"))
                 && File.Exists(Path.Combine(path, "HNS-Plus", "build-win", "build.ninja"))
                 && !File.Exists(Path.Combine(path, "HNS-Plus", "build-win", "HNS-Plus.exe"))
             );
+    }
+
+    // Older launchers also tagged unknown caches on resume. Only trust markers
+    // written after extracting a verified installer in this version or later.
+    internal const string SetupMarker = ".hns-verified-setup-v1";
+
+    private static bool MatchesSetup(string path, string identity)
+    {
+        try
+        {
+            string marker = Path.Combine(path, "HNS-Plus", SetupMarker);
+            return File.Exists(marker) && File.ReadAllText(marker).Equals(identity, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
     }
 
     public static async Task<HnsRelease> Feed(CancellationToken cancellationToken = default)
@@ -908,20 +924,6 @@ public sealed class HnsLauncherPage : UserControl
         buildDirectory.Text = buildRoot;
         HnsState.Save();
 
-        string? incompleteBuild = HnsState.FindIncompleteWiiCompiledBuild(buildRoot);
-        string dir =
-            incompleteBuild
-            ?? Path.Combine(buildRoot, "Build-" + DateTime.Now.ToString("yyyyMMddHHmmssfff") + "-" + Guid.NewGuid().ToString("N")[..8]);
-        bool hasBuildCache = File.Exists(Path.Combine(dir, "HNS-Plus", "build-win", "build.ninja"));
-        try
-        {
-            Directory.CreateDirectory(dir);
-        }
-        catch (UnauthorizedAccessException e)
-        {
-            throw new IOException($"Cannot create the WiiCompiled build directory '{dir}'. Choose a writable location.", e);
-        }
-
         using var cancellation = new CancellationTokenSource();
         var window = new ProgressWindow("Installing WiiCompiled")
             .SetGoal("Checking for WiiCompiled updates")
@@ -960,30 +962,29 @@ public sealed class HnsLauncherPage : UserControl
                 }
             });
 
-        string zip = Path.Combine(dir, "setup.zip");
         try
         {
             ownerWindow?.SetCloseBlocked(true);
             closeBlocked = ownerWindow is not null;
             cancellation.Token.ThrowIfCancellationRequested();
             release = await HnsState.Feed(cancellation.Token);
-            string buildMarker = Path.Combine(dir, "HNS-Plus", ".hns-launcher-build");
             string currentBuildIdentity = $"{release.WiiCompiledVersion}:{release.Setup.Sha256}";
-            if (
-                hasBuildCache
-                && File.Exists(buildMarker)
-                && !File.ReadAllText(buildMarker).Equals(currentBuildIdentity, StringComparison.OrdinalIgnoreCase)
-            )
+            string? incompleteBuild = HnsState.FindIncompleteWiiCompiledBuild(buildRoot, currentBuildIdentity);
+            string dir =
+                incompleteBuild
+                ?? Path.Combine(buildRoot, "Build-" + DateTime.Now.ToString("yyyyMMddHHmmssfff") + "-" + Guid.NewGuid().ToString("N")[..8]);
+            bool hasBuildCache = incompleteBuild is not null;
+            try
             {
-                dir = Path.Combine(
-                    buildRoot,
-                    "Build-" + DateTime.Now.ToString("yyyyMMddHHmmssfff") + "-" + Guid.NewGuid().ToString("N")[..8]
-                );
                 Directory.CreateDirectory(dir);
-                zip = Path.Combine(dir, "setup.zip");
-                buildMarker = Path.Combine(dir, "HNS-Plus", ".hns-launcher-build");
-                hasBuildCache = false;
             }
+            catch (UnauthorizedAccessException e)
+            {
+                throw new IOException($"Cannot create the WiiCompiled build directory '{dir}'. Choose a writable location.", e);
+            }
+
+            string zip = Path.Combine(dir, "setup.zip");
+            string buildMarker = Path.Combine(dir, "HNS-Plus", HnsState.SetupMarker);
             string modZip = Path.Combine(HnsState.Data, "HNS-Plus-" + release.ModVersion + ".zip");
             if (File.Exists(modZip))
             {
@@ -1023,12 +1024,14 @@ public sealed class HnsLauncherPage : UserControl
                 }
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(buildMarker)!);
-            File.WriteAllText(buildMarker, currentBuildIdentity);
             string installer = Path.Combine(dir, "HNS-Plus", "Install.ps1");
             if (!File.Exists(installer))
                 throw new IOException("Invalid HNS Plus setup.");
+            if (!hasBuildCache)
+                File.WriteAllText(buildMarker, currentBuildIdentity);
             string compileLog = Path.Combine(Path.GetDirectoryName(installer)!, "compile.log");
+            if (File.Exists(compileLog))
+                File.Move(compileLog, compileLog + ".previous", overwrite: true);
             await RunBuildProcess(
                 installer,
                 HnsState.Config.Iso,
@@ -1258,9 +1261,9 @@ public sealed class HnsLauncherPage : UserControl
 
     static string ReadFailureDetail(string standardError, string compileLog)
     {
-        string detail = File.Exists(compileLog) ? File.ReadAllText(compileLog).TrimEnd() : "";
-        if (detail.Length == 0)
-            detail = standardError.Trim();
+        string detail = standardError.Trim();
+        if (detail.Length == 0 && File.Exists(compileLog))
+            detail = File.ReadAllText(compileLog).TrimEnd();
         return detail.Length > 2000 ? detail[^2000..] : detail;
     }
 

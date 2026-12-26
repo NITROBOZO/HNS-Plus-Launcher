@@ -814,7 +814,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         StepRetryButton.IsVisible = true;
         SelectOwnInsteadButton.IsVisible = allowOwnDolphin;
         _stepFailure = failure;
-        StepReportButton.IsVisible = failure is not null;
+        StepReportButton.IsVisible = false;
     }
 
     private async void StepReport_OnClick(object? sender, RoutedEventArgs e)
@@ -907,7 +907,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         RetroRewindSpinner.IsVisible = state == BackgroundInstallState.Running;
         RetroRewindIcon.IsVisible = state != BackgroundInstallState.Running;
         RetroRewindRetryButton.IsVisible = state == BackgroundInstallState.Failed;
-        RetroRewindReportButton.IsVisible = state == BackgroundInstallState.Failed && !IsKnownWarning(error);
+        RetroRewindReportButton.IsVisible = false;
         var failed = state == BackgroundInstallState.Failed;
         RetroRewindIcon.Data = Resource<Geometry>(failed ? "WarningTip" : "SuccessTip");
         RetroRewindIcon.Foreground = new SolidColorBrush(Resource<Color>(failed ? "Warning400" : "Brand300"));

@@ -260,11 +260,6 @@
                                          Text="{loc:T onboarding.retry}" Click="RetroRewindRetry_OnClick" />
             </Grid>
 
-            <!-- The sidebar's Report a problem is out of reach until the onboarding finishes -->
-            <components:ActionButton x:Name="ReportProblemButton"
-                                     Variant="Link" Tone="Secondary" Padding="0" MinHeight="0" Margin="0,8,0,0"
-                                     HorizontalAlignment="Center"
-                                     Text="{loc:T action.report_problem}" Click="ReportProblem_OnClick" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

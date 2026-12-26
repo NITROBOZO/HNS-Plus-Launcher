@@ -34,6 +34,7 @@ public class HnsBuildDirectoryTests
         {
             Assert.Equal(latest, HnsState.FindWiiCompiledExecutable(root));
             Assert.NotEqual(older, latest);
+            Assert.Null(HnsState.FindIncompleteWiiCompiledBuild(root, "6:abc"));
         }
         finally
         {
@@ -63,11 +64,18 @@ public class HnsBuildDirectoryTests
         string older = CreateIncompleteBuild(root, "Build-20261225000000");
         CreateExecutable(root, "Build-20261226000000");
         string latest = CreateIncompleteBuild(root, "Build-20261227000000");
+        File.WriteAllText(Path.Combine(latest, "HNS-Plus", HnsState.SetupMarker), "5:ABC");
+        var wrong = CreateIncompleteBuild(root, "Build-20261228000000");
+        File.WriteAllText(Path.Combine(wrong, "HNS-Plus", HnsState.SetupMarker), "4:def");
+        var legacy = CreateIncompleteBuild(root, "Build-20261229000000");
+        File.WriteAllText(Path.Combine(legacy, "HNS-Plus", ".hns-launcher-build"), "5:abc");
+        CreateIncompleteBuild(root, "Build-20261230000000");
 
         try
         {
-            Assert.Equal(latest, HnsState.FindIncompleteWiiCompiledBuild(root));
+            Assert.Equal(latest, HnsState.FindIncompleteWiiCompiledBuild(root, "5:abc"));
             Assert.NotEqual(older, latest);
+            Assert.Null(HnsState.FindIncompleteWiiCompiledBuild(root, "6:abc"));
         }
         finally
         {
@@ -82,7 +90,7 @@ public class HnsBuildDirectoryTests
         Directory.CreateDirectory(Path.Combine(root, "Build-20261226000000"));
         try
         {
-            Assert.Null(HnsState.FindIncompleteWiiCompiledBuild(root));
+            Assert.Null(HnsState.FindIncompleteWiiCompiledBuild(root, "5:abc"));
         }
         finally
         {
