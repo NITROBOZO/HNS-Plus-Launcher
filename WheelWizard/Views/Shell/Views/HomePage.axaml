@@ -209,7 +209,7 @@
         <Border Grid.Row="1" x:Name="HnsCreditBar" IsVisible="False"
                 Background="{StaticResource BackgroundColor}" Padding="8,8,8,10">
             <TextBlock x:Name="HnsForkCredit" Classes="BodyText"
-                       Text="HNS Plus is an unofficial fork of CLF78’s HideNSeek."
+                       Text="HNS Plus is an unofficial fork of CLF78's HideNSeek."
                        TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Neutral300}" />
         </Border>
     </Grid>
