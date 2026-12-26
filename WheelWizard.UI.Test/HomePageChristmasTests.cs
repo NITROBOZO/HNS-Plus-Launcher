@@ -5,15 +5,12 @@ using NSubstitute;
 using Testably.Abstractions;
 using WheelWizard.CustomDistributions;
 using WheelWizard.Launching;
-using WheelWizard.RewindWrapped;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
 using WheelWizard.Shared.Calendar;
 using WheelWizard.Views.Shell.Controls;
-using WheelWizard.Views.Shell.Navigation;
 using WheelWizard.Views.Shell.ViewModels;
 using WheelWizard.Views.Shell.Views;
-using WheelWizard.WiiManagement.GameLicense;
 
 namespace WheelWizard.UI.Test;
 
@@ -41,17 +38,10 @@ public class HomePageChristmasTests
             TimeProvider.System,
             Substitute.For<IRetroRewindBackgroundInstall>()
         );
-        var page = new HomePage(
-            model,
-            new RealRandomSystem(),
-            Substitute.For<IRewindRecapService>(),
-            Substitute.For<IGameLicenseSingletonService>(),
-            settings,
-            Substitute.For<INavigationService>(),
-            calendar
-        );
+        var page = new HomePage(model, new RealRandomSystem(), calendar);
         var window = new Window { Content = page };
         window.Show();
+        Assert.Null(page.FindControl<Button>("RewindInvite"));
 
         Color TrailColor(string name) => ((ISolidColorBrush)page.FindControl<WheelTrail>(name)!.Background!).Color;
 
