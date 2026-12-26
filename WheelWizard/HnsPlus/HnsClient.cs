@@ -64,7 +64,21 @@ public sealed record HnsDownloadProgress(long BytesReceived, long? TotalBytes);
 
 public static class HnsState
 {
-    public const string Server = "https://5c04a5cb.nip.io";
+    public const string ReleaseFeed = "https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/release.json";
+
+    public static bool IsReleaseAsset(Uri uri) =>
+        uri.IsAbsoluteUri
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.Host == "github.com"
+        && uri.IsDefaultPort
+        && uri.UserInfo.Length == 0
+        && uri.Query.Length == 0
+        && uri.Fragment.Length == 0
+        && Regex.IsMatch(
+            uri.AbsolutePath,
+            @"^/NITROBOZO/HNS-Plus(?:-Launcher)?/releases/download/hns-[0-9]+(?:\.[0-9]+){1,3}/HNS-Plus-[a-zA-Z0-9.-]+\.zip$"
+        );
+
     public const string DolphinMode = "Dolphin";
     public const string WiiCompiledMode = "WiiCompiled";
     public static bool IsHnsApp { get; set; }
@@ -159,7 +173,7 @@ public static class HnsState
     public static async Task<HnsRelease> Feed(CancellationToken cancellationToken = default)
     {
         return await Http.GetFromJsonAsync<HnsRelease>(
-                Server + "/hnsplus/release.json",
+                ReleaseFeed,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
                 cancellationToken
             ) ?? throw new IOException("Empty update feed.");
@@ -182,7 +196,11 @@ public static class HnsState
         CancellationToken cancellationToken = default
     )
     {
-        if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != "5c04a5cb.nip.io")
+        if (
+            !Uri.TryCreate(asset.Url, UriKind.Absolute, out var uri)
+            || !IsReleaseAsset(uri)
+            || !Regex.IsMatch(asset.Sha256 ?? "", @"^[A-Fa-f0-9]{64}$")
+        )
             throw new IOException("Unexpected download location.");
         string fullPath = Path.GetFullPath(path);
         string? directory = Path.GetDirectoryName(fullPath);
@@ -805,7 +823,7 @@ public sealed class HnsLauncherPage : UserControl
         Directory.CreateDirectory(temp);
         try
         {
-            SetStatus("Downloading HNS Plus from BOZO WFC...");
+            SetStatus("Downloading HNS Plus from GitHub Releases...");
             string zip = Path.Combine(temp, "mod.zip");
             await DownloadAsset(release.Mod, zip, "Downloading HNS Plus mod");
             string unpack = Path.Combine(temp, "mod");

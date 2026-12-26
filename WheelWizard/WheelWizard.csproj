@@ -14,12 +14,12 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
         <!-- Program details -->
-        <Version>1.2.13</Version>
+        <Version>1.2.14</Version>
         <AssemblyTitle>HNS Plus Launcher</AssemblyTitle>
         <Product>HNS Plus</Product>
         <Description>HNS Plus launcher</Description>
         <Copyright>GNU v3.0</Copyright>
-        <RepositoryUrl>https://github.com/TeamWheelWizard/WheelWizard</RepositoryUrl>
+        <RepositoryUrl>https://github.com/NITROBOZO/HNS-Plus-Launcher</RepositoryUrl>
         <ApplicationIcon>car-wheel.ico</ApplicationIcon>
     </PropertyGroup>
 

@@ -1,8 +1,8 @@
 # HNS Plus Launcher
 
-[Download HNS Plus Launcher 1.2.13 for Windows x64](https://5c04a5cb.nip.io/hnsplus/HNS-Plus-Launcher-1.2.13.zip) · [Release manifest](https://5c04a5cb.nip.io/hnsplus/release.json) · [Source for 1.2.13](https://github.com/NITROBOZO/HNS-Plus-Launcher/tree/hns-1.2.13)
+[Download HNS Plus Launcher 1.2.14 for Windows x64](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/HNS-Plus-Launcher-1.2.14.zip) · [Release manifest](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/release.json) · [Source for 1.2.14](https://github.com/NITROBOZO/HNS-Plus-Launcher/tree/hns-1.2.14)
 
-HNS Plus Launcher is an independent fork of [Wheel Wizard](https://github.com/TeamWheelWizard/WheelWizard) by Patchzy, WantToBeeMe and contributors. It manages Hide and Seek Plus for Dolphin and WiiCompiled, with game updates from the HNS Plus server and multiplayer through BOZO WFC.
+HNS Plus Launcher is an independent fork of [Wheel Wizard](https://github.com/TeamWheelWizard/WheelWizard) by Patchzy, WantToBeeMe and contributors. It manages Hide and Seek Plus for Dolphin and WiiCompiled, with launcher and game updates from GitHub Releases and multiplayer through BOZO WFC.
 
 ## Getting started
 
@@ -21,6 +21,8 @@ HNS Plus Launcher is an independent fork of [Wheel Wizard](https://github.com/Te
 Game dumps, compiled game executables, NAND data, saves and server credentials are excluded from this repository.
 
 ## Development
+
+[HNS Plus mod source and downloads](https://github.com/NITROBOZO/HNS-Plus) are maintained separately.
 
 The default branch is `hns-plus`. It is based on [Wheel Wizard 2.6.17](https://github.com/TeamWheelWizard/WheelWizard/commit/2c8fdeaa8488b3a77c989a981c12f386cf0ee28d). The `main` branch tracks the original project separately. HNS-specific integration lives in [WheelWizard/HnsPlus](WheelWizard/HnsPlus).
 
