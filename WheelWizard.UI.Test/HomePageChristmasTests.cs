@@ -18,7 +18,7 @@ public class HomePageChristmasTests
 {
     [AvaloniaTheory]
     [InlineData(true, "#C70E2F", "#1F7A3D", "#EDEDF1")]
-    [InlineData(false, "#01CBA5", "#00A488", "#8EFFE2")]
+    [InlineData(false, "#FF6581", "#EC163D", "#FFC5CF")]
     public void HomePage_IsOnlyDecoratedAtChristmas(bool christmas, string first, string second, string third)
     {
         var calendar = Substitute.For<ISeasonalCalendar>();
