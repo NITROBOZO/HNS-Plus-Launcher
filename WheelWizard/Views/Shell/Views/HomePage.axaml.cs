@@ -25,11 +25,7 @@ public partial class HomePage : UserControl
     private readonly TaskCompletionSource _initialContent = new();
     public Task InitialContentReady => _initialContent.Task;
 
-    public HomePage(
-        HomeViewModel model,
-        IRandomSystem randomSystem,
-        ISeasonalCalendar calendar
-    )
+    public HomePage(HomeViewModel model, IRandomSystem randomSystem, ISeasonalCalendar calendar)
     {
         Model = model;
         RandomSystem = randomSystem;
