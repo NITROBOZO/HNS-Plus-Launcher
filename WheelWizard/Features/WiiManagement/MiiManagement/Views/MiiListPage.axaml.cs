@@ -173,7 +173,9 @@ public partial class MiiListPage : UserControl
 
     private void DuplicateMii_OnClick(object? sender, RoutedEventArgs e) => DuplicateMii(GetSelectedMiis());
 
-    private async void ImportMii_OnClick(object? sender, RoutedEventArgs e)
+    private async void ImportMii_OnClick(object? sender, RoutedEventArgs e) => await ImportMiisAsync();
+
+    public async Task ImportMiisAsync()
     {
         var miiFiles = await FilePicker.OpenFilePickerAsync(
             fileType: FilePickerFilters.Miis,

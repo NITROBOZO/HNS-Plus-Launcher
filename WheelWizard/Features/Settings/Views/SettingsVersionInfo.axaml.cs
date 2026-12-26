@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using WheelWizard.Branding;
 using WheelWizard.CustomDistributions;
+using WheelWizard.HnsPlus;
 using WheelWizard.Shared;
 
 namespace WheelWizard.Settings.Views;
@@ -20,7 +21,9 @@ public partial class SettingsVersionInfo : UserControl
         BrandingSingletonService = brandingSingletonService;
         InitializeComponent();
 
-        RrVersionText.Text = "RR: " + CustomDistributionSingletonService.RetroRewind.GetCurrentVersion();
+        RrVersionText.Text = HnsState.IsHnsApp
+            ? "HNS: v" + HnsState.Config.ModVersion
+            : "RR: " + CustomDistributionSingletonService.RetroRewind.GetCurrentVersion();
 
         ReleaseText.Text = DevelopmentMode.IsEnabled ? "Dev" : "Release";
     }
@@ -28,7 +31,7 @@ public partial class SettingsVersionInfo : UserControl
     protected override void OnInitialized()
     {
         var branding = BrandingSingletonService.Branding;
-        WhWzVersionText.Text = $"WhWz: v{branding.Version}";
+        WhWzVersionText.Text = HnsState.IsHnsApp ? $"HNS Plus: v{branding.Version}" : $"WhWz: v{branding.Version}";
         base.OnInitialized();
     }
 }

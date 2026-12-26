@@ -1,4 +1,5 @@
 using WheelWizard.Dolphin.Paths;
+using WheelWizard.HnsPlus;
 using WheelWizard.Recomp;
 using WheelWizard.Settings;
 
@@ -22,8 +23,8 @@ public enum GameNandKind
 public sealed record GameNand(string FolderPath, GameNandKind Kind);
 
 /// <summary>
-/// The NAND the game reads its Wii data from (Miis, RRRating.pul, RRFriend.pul) in the active mode. In WiiCompiled
-/// mode that is not Dolphin's NAND unless sharing is on, so reading Dolphin's would show stale or missing data.
+/// The NAND the game reads its Wii data from (licenses, Miis, RRRating.pul, RRFriend.pul) in the active mode. In
+/// WiiCompiled mode that is not Dolphin's NAND unless sharing is on, so reading Dolphin's would show stale or missing data.
 /// </summary>
 public interface IGameNandLocator
 {
@@ -47,12 +48,18 @@ public sealed class GameNandLocator(
     )
     {
         if (!settings.IsRecompModeActive())
+        {
+            if (HnsState.IsHnsApp && string.IsNullOrWhiteSpace(dolphinPaths.UserFolderPath))
+                return new(HnsState.Nand, GameNandKind.Dolphin);
             return new(dolphinPaths.WiiFolderPath, GameNandKind.Dolphin);
+        }
 
-        // Match the launcher's selection, including the runtime's private NAND when no linked NAND is available.
-        // A missing copy must never send edits to Dolphin's source NAND.
-        if (recompDolphinData?.NandFolderPath is { } linked)
-            return new(linked, recompDolphinData.IsSharingEnabled ? GameNandKind.WiiCompiledShared : GameNandKind.WiiCompiledCopy);
+        if (recompDolphinData?.NandFolderPath is { } selectedNand)
+        {
+            var kind = recompDolphinData.IsSharingEnabled ? GameNandKind.WiiCompiledShared : GameNandKind.WiiCompiledCopy;
+            return new(selectedNand, kind);
+        }
+
         return new(recompPaths.PrivateNandFolderPath, GameNandKind.WiiCompiledPrivate);
     }
 }

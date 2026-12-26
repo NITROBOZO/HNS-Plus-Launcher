@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using WheelWizard.ApplicationIntegration;
 using WheelWizard.AutoUpdating;
 using WheelWizard.GameBanana.InstallRequests;
+using WheelWizard.HnsPlus;
 using WheelWizard.Launching;
 using WheelWizard.Models.Enums;
 using WheelWizard.Mods;
@@ -38,6 +39,18 @@ public sealed class ApplicationStartup(
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (HnsState.IsHnsApp)
+            {
+                await updates.CheckForUpdatesAsync().WaitAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                await HandleLaunchRequestAsync(
+                    options.LaunchRetroRewind || settings.Get<bool>(settings.LAUNCH_RR_ON_STARTUP),
+                    acceptDiscordInvite: false,
+                    cancellationToken: cancellationToken
+                );
+                return;
+            }
+
             var openedProtocol = await HandleProtocolAsync(options, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -65,6 +78,13 @@ public sealed class ApplicationStartup(
     {
         try
         {
+            if (HnsState.IsHnsApp)
+            {
+                if (options.LaunchRetroRewind)
+                    await LaunchOnStartupAsync(cancellationToken);
+                return;
+            }
+
             await HandleProtocolAsync(options, cancellationToken);
             await HandleLaunchRequestAsync(options.LaunchRetroRewind, options.AcceptDiscordInvite, cancellationToken);
         }

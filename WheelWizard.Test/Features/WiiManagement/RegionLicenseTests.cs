@@ -44,6 +44,31 @@ public class RegionLicenseTests
     }
 
     [Fact]
+    public void RegionSummaries_PreferTheActiveGameNandSave()
+    {
+        var (service, fs, _) = Create();
+        AddSave(fs, MarioKartWiiEnums.Regions.Europe, 0);
+        AddNandSave(fs, MarioKartWiiEnums.Regions.Europe, 2);
+
+        var profile = Assert.Single(service.GetRegionLicenses());
+
+        Assert.Equal(MarioKartWiiEnums.Regions.Europe, profile.Region);
+        Assert.Equal(2, profile.Slot);
+        Assert.Equal("Slot 3", profile.Name);
+    }
+
+    [Fact]
+    public void LoadLicense_FindsTheRegionSaveInTheActiveGameNand()
+    {
+        var (service, fs, _) = Create();
+        AddNandSave(fs, MarioKartWiiEnums.Regions.Europe, 0);
+
+        Assert.True(service.LoadLicense().IsSuccess);
+
+        Assert.True(service.HasAnyValidUsers);
+    }
+
+    [Fact]
     public void RegionSummaries_IgnoreTruncatedAndEmptySaves()
     {
         var (service, fs, _) = Create();
@@ -95,6 +120,21 @@ public class RegionLicenseTests
 
     private static void AddSave(MockFileSystem fs, MarioKartWiiEnums.Regions region, params int[] slots)
     {
+        var path = $"/saves/{GameRegion.GetGameId(region)}/rksys.dat";
+        fs.Directory.CreateDirectory(fs.Path.GetDirectoryName(path)!);
+        fs.File.WriteAllBytes(path, CreateSaveData(slots));
+    }
+
+    private static void AddNandSave(MockFileSystem fs, MarioKartWiiEnums.Regions region, params int[] slots)
+    {
+        var titleId = Convert.ToHexString(Encoding.ASCII.GetBytes(GameRegion.GetGameId(region))).ToLowerInvariant();
+        var path = $"/nand/title/00010004/{titleId}/data/rksys.dat";
+        fs.Directory.CreateDirectory(fs.Path.GetDirectoryName(path)!);
+        fs.File.WriteAllBytes(path, CreateSaveData(slots));
+    }
+
+    private static byte[] CreateSaveData(params int[] slots)
+    {
         var data = new byte[0x2BC000];
         Encoding.ASCII.GetBytes("RKSD0006").CopyTo(data, 0);
         foreach (var slot in slots)
@@ -104,9 +144,7 @@ public class RegionLicenseTests
             Encoding.BigEndianUnicode.GetBytes($"Slot {slot + 1}").CopyTo(data, offset + 0x14);
             BigEndianBinary.WriteUInt32BigEndian(data, offset + 0x5C, (uint)(slot + 1));
         }
-        var path = $"/saves/{GameRegion.GetGameId(region)}/rksys.dat";
-        fs.Directory.CreateDirectory(fs.Path.GetDirectoryName(path)!);
-        fs.File.WriteAllBytes(path, data);
+        return data;
     }
 
     private static (GameLicenseSingletonService, MockFileSystem, ISettingsManager) Create()

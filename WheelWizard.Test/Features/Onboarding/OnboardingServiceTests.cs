@@ -5,8 +5,11 @@ using WheelWizard.DiscImages;
 using WheelWizard.Dolphin.Discovery;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.DolphinInstaller;
+using WheelWizard.HnsPlus;
+using WheelWizard.Launching;
 using WheelWizard.Onboarding;
 using WheelWizard.Recomp;
+using WheelWizard.Recomp.Domain;
 using WheelWizard.Settings;
 using WheelWizard.Settings.Types;
 using WheelWizard.Shared.Platform;
@@ -16,6 +19,7 @@ using WheelWizard.WiiManagement.MiiManagement;
 
 namespace WheelWizard.Test.Features.Onboarding;
 
+[Collection("HnsStateFeature")]
 public class OnboardingServiceTests
 {
     [Fact]
@@ -214,6 +218,51 @@ public class OnboardingServiceTests
         data.Received(1).SetCopyEnabled(false);
     }
 
+    [Fact]
+    public async Task HnsWiiCompiledOnboardingUsesTheHnsBuildInsteadOfRetroRewindInstall()
+    {
+        var oldConfig = HnsState.Config;
+        var oldIsHnsApp = HnsState.IsHnsApp;
+        var directory = Path.Combine(Path.GetTempPath(), "HnsOnboarding-" + Guid.NewGuid().ToString("N"));
+        var executable = Path.Combine(directory, "HNS-Plus.exe");
+        try
+        {
+            HnsState.IsHnsApp = true;
+            HnsState.Config = new() { ManagedExecutable = executable };
+            var launcher = Substitute.For<ILauncher>();
+            launcher
+                .Install()
+                .Returns(_ =>
+                {
+                    Directory.CreateDirectory(directory);
+                    File.WriteAllText(executable, "");
+                    return Task.FromResult(Ok());
+                });
+            var provider = Substitute.For<ILauncherProvider>();
+            provider.GetActiveLauncher().Returns(launcher);
+            var fixture = new Fixture();
+            fixture.Services.GetService(typeof(ILauncherProvider)).Returns(provider);
+
+            var result = await fixture.Service.FinishWiiCompiledAsync(
+                Substitute.For<IProgress<RecompInstallProgress>>(),
+                CancellationToken.None
+            );
+
+            Assert.True(result.IsSuccess);
+            Assert.True(fixture.Completed.Get());
+            Assert.True(fixture.EnableRecomp.Get());
+            await launcher.Received(1).Install();
+            fixture.Services.DidNotReceive().GetService(typeof(IRecompInstallService));
+        }
+        finally
+        {
+            HnsState.Config = oldConfig;
+            HnsState.IsHnsApp = oldIsHnsApp;
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private sealed class Fixture
     {
         public MockFileSystem Fs { get; } = new(options => options.SimulatingOperatingSystem(SimulationMode.Linux));
@@ -228,6 +277,7 @@ public class OnboardingServiceTests
         public WhWzSetting<bool> ShareNand { get; } = new("RecompUseDolphinData", false);
         public WhWzSetting<bool> CopyNand { get; } = new("RecompCopyDolphinNand", false);
         public WhWzSetting<bool> NandChoiceMade { get; } = new("RecompNandChoiceMade", false);
+        public WhWzSetting<bool> EnableRecomp { get; } = new("EnableRecomp", false);
         public OnboardingService Service { get; }
 
         public Fixture(string defaultLocation = "")
@@ -243,6 +293,7 @@ public class OnboardingServiceTests
             Settings.RECOMP_USE_DOLPHIN_DATA.Returns(ShareNand);
             Settings.RECOMP_COPY_DOLPHIN_NAND.Returns(CopyNand);
             Settings.RECOMP_NAND_CHOICE_MADE.Returns(NandChoiceMade);
+            Settings.ENABLE_RECOMP.Returns(EnableRecomp);
             Settings.Get(Arg.Any<Setting<string>>()).Returns(call => call.Arg<Setting<string>>().Get());
             Settings.Get(Arg.Any<Setting<bool>>()).Returns(call => call.Arg<Setting<bool>>().Get());
             Settings

@@ -3,12 +3,17 @@ using WheelWizard.AutoUpdating.Platforms;
 using WheelWizard.Branding;
 using WheelWizard.GitHub;
 using WheelWizard.GitHub.Domain;
+using WheelWizard.HnsPlus;
 using WheelWizard.Shared;
 using WheelWizard.Shared.Downloads;
 using WheelWizard.Shared.Platform;
 
 namespace WheelWizard.Test.Features.AutoUpdating;
 
+[CollectionDefinition("HNS app process state", DisableParallelization = true)]
+public sealed class HnsAppProcessStateCollection { }
+
+[Collection("HNS app process state")]
 public class AutoUpdaterTests
 {
     [Fact]
@@ -78,6 +83,71 @@ public class AutoUpdaterTests
 
         await fixture.Presentation.Received(1).ShowCheckFailureAsync("offline");
         Assert.Empty(fixture.Platform.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task HnsLauncherUpdate_UsesTheHnsFeedAndRunsTheConfirmedPackageUpdate()
+    {
+        var fixture = new Fixture();
+        var previousIsHnsApp = HnsState.IsHnsApp;
+        try
+        {
+            HnsState.IsHnsApp = true;
+            var release = new HnsRelease
+            {
+                Version = "2.0.0",
+                Launcher = new Asset { Url = "https://5c04a5cb.nip.io/update.zip", Sha256 = "abc" },
+            };
+            fixture.HnsReleaseFeed.GetLatestAsync().Returns(release);
+            fixture.Presentation.ConfirmHnsLauncherUpdateAsync("2.0.0", "1.0.0").Returns(true);
+            fixture
+                .HnsUpdatePlatform.ExecuteUpdateAsync(release, Arg.Any<IProgress<DownloadProgress>>(), CancellationToken.None)
+                .Returns(Ok());
+            fixture
+                .Presentation.RunHnsLauncherUpdateAsync(
+                    Arg.Any<Func<IProgress<DownloadProgress>, CancellationToken, Task<OperationResult>>>()
+                )
+                .Returns(call =>
+                    call.Arg<Func<IProgress<DownloadProgress>, CancellationToken, Task<OperationResult>>>()(
+                        new Progress<DownloadProgress>(),
+                        CancellationToken.None
+                    )
+                );
+
+            await fixture.Service.CheckForUpdatesAsync();
+
+            Assert.True(fixture.Service.IsUpdateAvailable);
+            await fixture.Presentation.Received(1).ConfirmHnsLauncherUpdateAsync("2.0.0", "1.0.0");
+            await fixture
+                .HnsUpdatePlatform.Received(1)
+                .ExecuteUpdateAsync(release, Arg.Any<IProgress<DownloadProgress>>(), CancellationToken.None);
+            await fixture.GitHub.DidNotReceive().GetReleasesAsync();
+        }
+        finally
+        {
+            HnsState.IsHnsApp = previousIsHnsApp;
+        }
+    }
+
+    [Fact]
+    public async Task HnsLauncherUpdate_DoesNotPromptWhenTheFeedVersionIsCurrent()
+    {
+        var fixture = new Fixture();
+        var previousIsHnsApp = HnsState.IsHnsApp;
+        try
+        {
+            HnsState.IsHnsApp = true;
+            fixture.HnsReleaseFeed.GetLatestAsync().Returns(new HnsRelease { Version = "1.0.0" });
+            await fixture.Service.CheckForUpdatesAsync();
+
+            Assert.False(fixture.Service.IsUpdateAvailable);
+            await fixture.Presentation.DidNotReceive().ConfirmHnsLauncherUpdateAsync(Arg.Any<string>(), Arg.Any<string>());
+            await fixture.GitHub.DidNotReceive().GetReleasesAsync();
+        }
+        finally
+        {
+            HnsState.IsHnsApp = previousIsHnsApp;
+        }
     }
 
     [Theory]
@@ -192,6 +262,8 @@ public class AutoUpdaterTests
         public IGitHubSingletonService GitHub { get; } = Substitute.For<IGitHubSingletonService>();
         public IUpdatePresentation Presentation { get; } = Substitute.For<IUpdatePresentation>();
         public IRuntimeEnvironment Environment { get; } = Substitute.For<IRuntimeEnvironment>();
+        public IHnsReleaseFeed HnsReleaseFeed { get; } = Substitute.For<IHnsReleaseFeed>();
+        public IHnsLauncherUpdatePlatform HnsUpdatePlatform { get; } = Substitute.For<IHnsLauncherUpdatePlatform>();
         public DateTimeOffset Now { get; } = new(2026, 10, 12, 12, 0, 0, TimeSpan.Zero);
         public AutoUpdaterSingletonService Service { get; }
 
@@ -215,7 +287,16 @@ public class AutoUpdaterTests
                 .Returns(call => call.Arg<GithubRelease>().Assets.FirstOrDefault());
             var time = Substitute.For<TimeProvider>();
             time.GetUtcNow().Returns(Now);
-            Service = new AutoUpdaterSingletonService(Platform, branding, GitHub, Presentation, Environment, time);
+            Service = new AutoUpdaterSingletonService(
+                Platform,
+                branding,
+                GitHub,
+                Presentation,
+                Environment,
+                time,
+                HnsReleaseFeed,
+                HnsUpdatePlatform
+            );
         }
 
         public void Releases(List<GithubRelease> releases) => GitHub.GetReleasesAsync().Returns(Ok(releases));

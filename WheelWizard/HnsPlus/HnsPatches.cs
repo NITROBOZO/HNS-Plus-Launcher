@@ -1,0 +1,220 @@
+using System.IO;
+using System.Xml.Linq;
+using WheelWizard.DiscImages;
+using WheelWizard.Features.Archives;
+using WheelWizard.Features.Patches;
+using WheelWizard.Mods;
+
+namespace WheelWizard.HnsPlus;
+
+// HNS uses Riivolution on both runtimes. Resolve Pulsar's per-member overrides
+// before boot, using the player's own disc and the installed HNS overlay.
+public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, IGameBaselineStore index, ISzsArchiveDecoder decoder)
+{
+    static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
+    public static string Manual => Path.Combine(HnsState.Data, "Patches");
+    const string Generated = "HnsLauncherPatches";
+
+    public async Task Prepare(string root, string xml, string iso, string manual)
+    {
+        string work = Directory.CreateTempSubdirectory("HnsPatches-").FullName;
+        try
+        {
+            var result = await mods.PrepareModsForLaunch(work);
+            if (result.IsFailure)
+                throw new IOException(result.Error.Message);
+            await Task.Run(() => Apply(root, xml, iso, manual, work));
+        }
+        finally
+        {
+            Directory.Delete(work, true);
+        }
+    }
+
+    static IEnumerable<string> Files(string folder) =>
+        Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories) : [];
+
+    static int Priority(string path) => int.TryParse(Path.GetFileName(path).Split('.')[0], out int p) ? p : int.MaxValue;
+
+    void Apply(string root, string xml, string iso, string manual, string work)
+    {
+        var document = XDocument.Load(xml);
+        var patch =
+            document.Root!.Elements("patch").SingleOrDefault(e => (string?)e.Attribute("id") == "mystuffhns")
+            ?? throw new InvalidDataException("This HNS Plus installation has no My Stuff patch.");
+        var existing = patch.Elements("folder").Where(e => (string?)e.Attribute("external") == "/hns/" + Generated).ToList();
+        string output = Path.Combine(root, Generated);
+        string staging = output + "-" + Guid.NewGuid().ToString("N");
+        string temporary = xml + "." + Guid.NewGuid().ToString("N");
+        string previous = staging + ".old";
+        Directory.CreateDirectory(staging);
+        try
+        {
+            var sources = Files(manual)
+                .OrderBy(p => p, StringComparer.Ordinal)
+                .Concat(Files(work).OrderBy(p => p, StringComparer.Ordinal))
+                .OrderByDescending(Priority);
+            Build(root, iso, staging, sources, manual);
+            bool active = Directory.EnumerateFiles(staging).Any();
+            if (!active && existing.Count == 0 && !File.Exists(Path.Combine(output, ".hns-owned")))
+                return;
+            existing.Remove();
+            if (active)
+                patch.Add(new XElement("folder", new XAttribute("external", "/hns/" + Generated), new XAttribute("recursive", "false")));
+            document.Save(temporary);
+            if (Directory.Exists(output))
+            {
+                if (!File.Exists(Path.Combine(output, ".hns-owned")))
+                    throw new IOException("Reserved patch directory already exists. Move it before launching: " + output);
+                Directory.Move(output, previous);
+            }
+            try
+            {
+                if (active)
+                {
+                    File.WriteAllText(Path.Combine(staging, ".hns-owned"), "Regenerated on Play");
+                    Directory.Move(staging, output);
+                }
+                File.Move(temporary, xml, true);
+            }
+            catch
+            {
+                if (Directory.Exists(output) && File.Exists(Path.Combine(output, ".hns-owned")))
+                    Directory.Delete(output, true);
+                if (Directory.Exists(previous))
+                    Directory.Move(previous, output);
+                throw;
+            }
+            if (Directory.Exists(previous))
+                Directory.Delete(previous, true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+            if (Directory.Exists(staging))
+                Directory.Delete(staging, true);
+        }
+    }
+
+    Dictionary<string, byte[]> Decode(byte[] bytes, string name)
+    {
+        var archive = decoder.TryDecodeU8Archive(bytes);
+        if (archive.IsFailure)
+            throw new InvalidDataException(name + ": " + archive.Error.Message);
+        return new(archive.Value.Files, Names);
+    }
+
+    void Build(string root, string iso, string staging, IEnumerable<string> files, string manual)
+    {
+        var changes = new Dictionary<string, List<KeyValuePair<string, byte[]>>>(Names);
+        var sounds = new Dictionary<int, byte[]>();
+        var whole = new Dictionary<string, string>(Names);
+        var local = new Dictionary<string, string>(Names);
+        foreach (var folder in new[] { "Courses", "UI", "My Stuff" })
+        foreach (var path in Files(Path.Combine(root, folder)))
+            local[Path.GetFileName(path)] = path;
+
+        void Add(string tag, string member, byte[] bytes)
+        {
+            if (Names.Equals(tag, "revo_kart"))
+            {
+                string sound = Path.GetFileName(member);
+                if (LooseBrsarPatchFileName.TryGetNormalizedFileName(sound, out var normalized))
+                    sound = normalized;
+                if (!int.TryParse(sound.Split('.')[0], out int id))
+                    throw new InvalidDataException("Unsupported sound patch: " + member);
+                sounds[id] = bytes;
+                return;
+            }
+            if (!changes.TryGetValue(tag, out var list))
+                changes[tag] = list = [];
+            list.Add(new(member, bytes));
+        }
+
+        foreach (var path in files)
+        {
+            var name = Path.GetFileName(path);
+            if (Names.Equals(name, "Award.szs"))
+                throw new InvalidDataException("Convert Award.szs to patches before launching.");
+            string[] parts = name.Split('.');
+            string ext = parts[^1].ToLowerInvariant();
+            if (ext is "brwsd" or "brbnk" or "brseq")
+                Add("revo_kart", name, File.ReadAllBytes(path));
+            else if (parts.Length >= 3 && ext == "szs")
+            {
+                foreach (var (member, bytes) in Decode(File.ReadAllBytes(path), name))
+                    Add(parts[^2], member, bytes);
+            }
+            else if (
+                parts.Length >= 3
+                && (index.FindCandidates(parts[^1] + ".szs", "szs").Count > 0 || local.ContainsKey(parts[^1] + ".szs"))
+            )
+            {
+                string member = name[..name.LastIndexOf('.')].Replace("[", "").Replace("]", "/");
+                string relative = Path.GetRelativePath(manual, path);
+                if (
+                    !Path.IsPathRooted(relative)
+                    && !relative.StartsWith("..", StringComparison.Ordinal)
+                    && Path.GetDirectoryName(relative) is { Length: > 0 } prefix
+                )
+                    member = prefix.Replace(Path.DirectorySeparatorChar, '/') + "/" + member;
+                Add(parts[^1], member, File.ReadAllBytes(path));
+            }
+            else if (ext is not ("txt" or "ini" or "md" or "exe" or "dll" or "bat" or "cmd" or "ps1"))
+                whole[name] = path;
+        }
+
+        byte[] Base(string name)
+        {
+            if (whole.TryGetValue(name, out var path) || local.TryGetValue(name, out path))
+                return File.ReadAllBytes(path);
+            foreach (var candidate in index.FindCandidates(name).Select(c => c.RelativePath).Distinct())
+            {
+                // Managed WiiCompiled builds already extracted the game partition.
+                var extracted = Path.GetFullPath(Path.Combine(root, "..", "..", "Assets", "DATA", "files", candidate));
+                if (File.Exists(Path.Combine(root, "hns.xml")) && File.Exists(extracted))
+                    return File.ReadAllBytes(extracted);
+                var read = disc.ReadFile(iso, candidate);
+                if (read.IsSuccess)
+                    return read.Value;
+            }
+            throw new InvalidDataException(
+                $"Cannot find {name} in HNS Plus or your selected game dump. Check the dump or disable this patch."
+            );
+        }
+
+        foreach (var (name, path) in whole)
+            File.Copy(path, Path.Combine(staging, name), true);
+        foreach (var (tag, list) in changes)
+        {
+            string target = tag + ".szs";
+            var original = Base(target);
+            var members = Decode(original, target);
+            bool dotRoot = members.Count > 0 && members.Keys.All(k => k.StartsWith("./", StringComparison.Ordinal));
+            foreach (var (key, bytes) in list)
+            {
+                bool delete = key.EndsWith(".delete", StringComparison.OrdinalIgnoreCase);
+                string member = delete ? key[..^7] : key;
+                if (member.StartsWith("./", StringComparison.Ordinal))
+                    member = member[2..];
+                var matches = members
+                    .Keys.Where(k =>
+                        Names.Equals(k.StartsWith("./", StringComparison.Ordinal) ? k[2..] : k, member)
+                        || (!member.Contains('/') && Names.Equals(Path.GetFileName(k), member))
+                    )
+                    .ToArray();
+                foreach (var match in matches)
+                    if (delete)
+                        members.Remove(match);
+                    else
+                        members[match] = bytes;
+                if (!delete && matches.Length == 0)
+                    members[dotRoot ? "./" + member : member] = bytes;
+            }
+            var packed = original.AsSpan().StartsWith("Yaz0"u8) ? U8ArchiveBuilder.BuildYaz0(members) : U8ArchiveBuilder.Build(members);
+            File.WriteAllBytes(Path.Combine(staging, target), packed);
+        }
+        if (sounds.Count > 0)
+            File.WriteAllBytes(Path.Combine(staging, "revo_kart.brsar"), BrsarPatchConverter.ApplyFiles(Base("revo_kart.brsar"), sounds));
+    }
+}

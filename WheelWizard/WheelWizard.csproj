@@ -4,6 +4,7 @@
         <StartupObject>WheelWizard.Program</StartupObject>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
+        <AssemblyName>WheelWizard</AssemblyName>
         <RootNamespace>WheelWizard</RootNamespace>
         <Nullable>enable</Nullable>
         <ImplicitUsings>true</ImplicitUsings>
@@ -13,10 +14,12 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
         <!-- Program details -->
-        <Version>2.6.17</Version>
-        <Description>This program will manage RetroRewind and mods :)</Description>
+        <Version>1.2.13</Version>
+        <AssemblyTitle>HNS Plus Launcher</AssemblyTitle>
+        <Product>HNS Plus</Product>
+        <Description>HNS Plus launcher</Description>
         <Copyright>GNU v3.0</Copyright>
-        <RepositoryUrl>https://github.com/patchzyy/WheelWizard</RepositoryUrl>
+        <RepositoryUrl>https://github.com/TeamWheelWizard/WheelWizard</RepositoryUrl>
         <ApplicationIcon>car-wheel.ico</ApplicationIcon>
     </PropertyGroup>
 

@@ -1,11 +1,13 @@
 using System.Runtime.InteropServices;
 using Testably.Abstractions.Testing;
 using WheelWizard.ApplicationData;
+using WheelWizard.HnsPlus;
 using WheelWizard.Recomp;
 using WheelWizard.Shared.Platform;
 
 namespace WheelWizard.Test.Features.Recomp;
 
+[Collection("HnsStateFeature")]
 public class RecompPathsTests
 {
     [Fact]
@@ -30,6 +32,9 @@ public class RecompPathsTests
         Assert.Equal(fs.Path.Combine(root, "Recomp", "Nand"), paths.NandCopyFolderPath);
         Assert.Equal(fs.Path.Combine(root, "Recomp", "portable.txt"), paths.PortableMarkerFilePath);
     }
+
+    [CollectionDefinition("HnsStateFeature", DisableParallelization = true)]
+    public sealed class HnsStateFeatureCollection { }
 
     [Theory]
     [InlineData(Architecture.X64)]
@@ -78,5 +83,44 @@ public class RecompPathsTests
         Assert.Equal("/support/WiiCompiled/NAND", paths.PrivateNandFolderPath);
         Assert.Equal("/support/WiiCompiled/install-state.json", paths.LinuxBackendStateFilePath);
         Assert.Equal("/first/Recomp/Install/WiiCompiled-Setup-macos.run", paths.SetupFilePath);
+    }
+
+    [Fact]
+    public void HnsWiiCompiledConfigPath_UsesTheLauncherManagedBuildUserData()
+    {
+        var previousConfig = HnsState.Config;
+        var previousIsHnsApp = HnsState.IsHnsApp;
+        var buildRoot = Path.Combine(Path.GetTempPath(), "HnsRecompSettings-" + Guid.NewGuid().ToString("N"));
+        var executable = Path.Combine(buildRoot, "HNS-Plus", "build-win", "HNS-Plus.exe");
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+            File.WriteAllText(executable, string.Empty);
+            HnsState.IsHnsApp = true;
+            HnsState.Config = new HnsConfig { Mode = HnsState.WiiCompiledMode, ManagedExecutable = executable };
+            var fileSystem = new MockFileSystem(options => options.SimulatingOperatingSystem(SimulationMode.Windows));
+            var location = Substitute.For<IApplicationDataLocation>();
+            location.DirectoryPath.Returns("/wheel-wizard");
+            var environment = Substitute.For<IRuntimeEnvironment>();
+            environment.IsWindows.Returns(true);
+            var paths = new RecompPaths(location, fileSystem, environment);
+
+            var userDataPath = Path.Combine(Path.GetDirectoryName(executable)!, "UserData");
+            Assert.Equal(Path.Combine(userDataPath, "Config.toml"), paths.ConfigFilePath);
+            Assert.Equal(Path.Combine(userDataPath, "NAND"), paths.PrivateNandFolderPath);
+
+            HnsState.Config.Mode = HnsState.DolphinMode;
+
+            Assert.Equal(Path.Combine(userDataPath, "Config.toml"), paths.ConfigFilePath);
+            Assert.Equal(Path.Combine(userDataPath, "NAND"), paths.PrivateNandFolderPath);
+        }
+        finally
+        {
+            HnsState.Config = previousConfig;
+            HnsState.IsHnsApp = previousIsHnsApp;
+            if (Directory.Exists(buildRoot))
+                Directory.Delete(buildRoot, recursive: true);
+        }
     }
 }

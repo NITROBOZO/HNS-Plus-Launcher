@@ -1,5 +1,6 @@
 using System.IO.Abstractions;
 using WheelWizard.ApplicationData;
+using WheelWizard.HnsPlus;
 using WheelWizard.Shared.Platform;
 
 namespace WheelWizard.Recomp;
@@ -50,8 +51,14 @@ public sealed class RecompPaths(IApplicationDataLocation applicationData, IFileS
     public string LinuxBackendFolderPath =>
         fileSystem.Path.Combine(environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WiiCompiled");
     public string LinuxBackendStateFilePath => fileSystem.Path.Combine(LinuxBackendFolderPath, InstallStateFileName);
-    public string ConfigFilePath => fileSystem.Path.Combine(UsesBackendFolder ? LinuxBackendFolderPath : UserDataFolderPath, "Config.toml");
+    public string ConfigFilePath =>
+        HnsState.IsHnsApp && HnsState.WiiCompiledExecutable is { } executable
+            ? fileSystem.Path.Combine(fileSystem.Path.GetDirectoryName(executable)!, "UserData", "Config.toml")
+            : fileSystem.Path.Combine(UsesBackendFolder ? LinuxBackendFolderPath : UserDataFolderPath, "Config.toml");
     public string NandCopyFolderPath => fileSystem.Path.Combine(RootFolderPath, "Nand");
     public string PortableMarkerFilePath => fileSystem.Path.Combine(RootFolderPath, "portable.txt");
-    public string PrivateNandFolderPath => fileSystem.Path.Combine(UsesBackendFolder ? LinuxBackendFolderPath : UserDataFolderPath, "NAND");
+    public string PrivateNandFolderPath =>
+        HnsState.IsHnsApp && HnsState.WiiCompiledExecutable is { } executable
+            ? fileSystem.Path.Combine(fileSystem.Path.GetDirectoryName(executable)!, "UserData", "NAND")
+            : fileSystem.Path.Combine(UsesBackendFolder ? LinuxBackendFolderPath : UserDataFolderPath, "NAND");
 }

@@ -3,6 +3,7 @@ using WheelWizard.AutoUpdating.Platforms;
 using WheelWizard.Branding;
 using WheelWizard.GitHub;
 using WheelWizard.GitHub.Domain;
+using WheelWizard.HnsPlus;
 using WheelWizard.Shared.Platform;
 
 namespace WheelWizard.AutoUpdating;
@@ -21,18 +22,27 @@ public class AutoUpdaterSingletonService(
     IGitHubSingletonService gitHubService,
     IUpdatePresentation presentation,
     IRuntimeEnvironment environment,
-    TimeProvider time
+    TimeProvider time,
+    IHnsReleaseFeed hnsReleaseFeed,
+    IHnsLauncherUpdatePlatform hnsUpdatePlatform
 ) : IAutoUpdaterSingletonService
 {
     private bool _manualUpdateShown;
     private bool _updatePromptOpen;
     private GithubRelease? _availableRelease;
-    public bool IsUpdateAvailable => _availableRelease is not null;
+    private HnsRelease? _availableHnsRelease;
+    public bool IsUpdateAvailable => _availableRelease is not null || _availableHnsRelease is not null;
     public event EventHandler? UpdateAvailable;
     private string CurrentVersion => brandingService.Branding.Version;
 
     public async Task CheckForUpdatesAsync()
     {
+        if (HnsState.IsHnsApp)
+        {
+            await CheckForHnsLauncherUpdateAsync();
+            return;
+        }
+
         var latestRelease = await GetLatestReleaseAsync();
         if (latestRelease?.TagName is null)
             return;
@@ -47,6 +57,27 @@ public class AutoUpdaterSingletonService(
 
     public async Task ShowAvailableUpdateAsync()
     {
+        if (HnsState.IsHnsApp && _availableHnsRelease is { } hnsRelease && !_updatePromptOpen)
+        {
+            _updatePromptOpen = true;
+            try
+            {
+                if (!await presentation.ConfirmHnsLauncherUpdateAsync(hnsRelease.Version, CurrentVersion))
+                    return;
+
+                var updateResult = await presentation.RunHnsLauncherUpdateAsync(
+                    (progress, cancellation) => hnsUpdatePlatform.ExecuteUpdateAsync(hnsRelease, progress, cancellation)
+                );
+                if (updateResult.IsFailure)
+                    await presentation.ShowHnsLauncherUpdateFailureAsync(updateResult.Error.Message);
+            }
+            finally
+            {
+                _updatePromptOpen = false;
+            }
+            return;
+        }
+
         if (_availableRelease is not { TagName: not null } latestRelease || _updatePromptOpen)
             return;
 
@@ -75,6 +106,34 @@ public class AutoUpdaterSingletonService(
         {
             _updatePromptOpen = false;
         }
+    }
+
+    private async Task CheckForHnsLauncherUpdateAsync()
+    {
+        HnsRelease release;
+        try
+        {
+            release = await hnsReleaseFeed.GetLatestAsync();
+        }
+        catch (Exception exception)
+            when (exception is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
+        {
+            await presentation.ShowHnsLauncherUpdateCheckFailureAsync(exception.Message);
+            return;
+        }
+
+        if (!Version.TryParse(release.Version, out _) || !Version.TryParse(CurrentVersion, out _))
+        {
+            await presentation.ShowHnsLauncherUpdateCheckFailureAsync("The update feed or installed launcher has an invalid version.");
+            return;
+        }
+
+        if (!HnsState.IsLauncherUpdateAvailable(CurrentVersion, release.Version))
+            return;
+
+        _availableHnsRelease = release;
+        UpdateAvailable?.Invoke(this, EventArgs.Empty);
+        await ShowAvailableUpdateAsync();
     }
 
     private async Task<GithubRelease?> GetLatestReleaseAsync()

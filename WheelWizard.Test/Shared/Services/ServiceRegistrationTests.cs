@@ -43,7 +43,7 @@ public sealed class ServiceRegistrationTests
         services.AddSingleton(environment);
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
-        Assert.Equal("/settings/CT-MKWII", provider.GetRequiredService<IApplicationDataLocation>().DirectoryPath);
+        Assert.Equal("/settings/HNSPlusLauncher", provider.GetRequiredService<IApplicationDataLocation>().DirectoryPath);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using WheelWizard.HnsPlus;
 using WheelWizard.Recomp;
 using WheelWizard.Settings;
 
@@ -13,11 +14,16 @@ public interface ILauncherProvider
     ILauncher GetActiveLauncher();
 }
 
-public class LauncherProvider(ISettingsManager settings, Func<RrLauncher> createRetroRewind, Func<RecompLauncher?> createRecomp)
-    : ILauncherProvider
+public class LauncherProvider(
+    ISettingsManager settings,
+    Func<RrLauncher> createRetroRewind,
+    Func<RecompLauncher?> createRecomp,
+    Func<HnsLauncher>? createHns = null
+) : ILauncherProvider
 {
     public ILauncher GetActiveLauncher() =>
-        settings.IsRecompModeActive()
+        HnsState.IsHnsApp ? createHns?.Invoke() ?? throw new InvalidOperationException("The HNS launcher is unavailable.")
+        : settings.IsRecompModeActive()
             ? createRecomp() ?? throw new InvalidOperationException("The recomp launcher is unavailable on this platform.")
-            : createRetroRewind();
+        : createRetroRewind();
 }

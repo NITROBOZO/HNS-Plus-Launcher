@@ -22,6 +22,7 @@
                                   Foreground="{StaticResource Warning500}"
                                   Width="20" />
                         <SelectableTextBlock Grid.Column="1"
+                                             x:Name="NotInstalledMessage"
                                              Margin="0,6,10,6"
                                              Classes="BodyText"
                                              TextWrapping="Wrap"
@@ -142,7 +143,7 @@
             <StackPanel x:Name="InstallationBorder"
                         Spacing="4"
                         Margin="0,0,0,7">
-                <Border Classes="SettingsBlockStyle SettingsRowStyle SettingsRowTop">
+                <Border x:Name="DolphinDataSettingsBorder" Classes="SettingsBlockStyle SettingsRowStyle SettingsRowTop">
                     <Grid ColumnDefinitions="*,Auto" MinHeight="40">
                         <StackPanel Grid.Column="0"
                                     Margin="0,0,16,0"
@@ -174,7 +175,7 @@
                     </Grid>
                 </Border>
 
-                <Border Classes="SettingsBlockStyle SettingsRowStyle SettingsRowMiddle">
+                <Border x:Name="CloneDolphinDataBorder" Classes="SettingsBlockStyle SettingsRowStyle SettingsRowMiddle">
                     <Grid ColumnDefinitions="*,Auto" MinHeight="40">
                         <StackPanel Grid.Column="0"
                                     Margin="0,0,16,0"

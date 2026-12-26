@@ -223,17 +223,17 @@
         <Color x:Key="Blue950">#0A2547</Color>
 
         <!-- Brand Scale -->
-        <Color x:Key="Brand50">#EEFFFA</Color>
-        <Color x:Key="Brand100">#C7FFF0</Color>
-        <Color x:Key="Brand200">#8EFFE2</Color>
-        <Color x:Key="Brand300">#34EAC5</Color>
-        <Color x:Key="Brand400">#01CBA5</Color>
-        <Color x:Key="Brand500">#00A488</Color>
-        <Color x:Key="Brand600">#00A488</Color>
-        <Color x:Key="Brand700">#03826E</Color>
-        <Color x:Key="Brand800">#08675A</Color>
-        <Color x:Key="Brand900">#0C554A</Color>
-        <Color x:Key="Brand950">#00342F</Color>
+        <Color x:Key="Brand50">#FFF1F4</Color>
+        <Color x:Key="Brand100">#FFE0E6</Color>
+        <Color x:Key="Brand200">#FFC5CF</Color>
+        <Color x:Key="Brand300">#FF9DAF</Color>
+        <Color x:Key="Brand400">#FF6581</Color>
+        <Color x:Key="Brand500">#FE2048</Color>
+        <Color x:Key="Brand600">#EC163D</Color>
+        <Color x:Key="Brand700">#C70E2F</Color>
+        <Color x:Key="Brand800">#A4102B</Color>
+        <Color x:Key="Brand900">#881429</Color>
+        <Color x:Key="Brand950">#4A0511</Color>
     
         <Color x:Key="BlackIsh">#090A0C</Color>
     

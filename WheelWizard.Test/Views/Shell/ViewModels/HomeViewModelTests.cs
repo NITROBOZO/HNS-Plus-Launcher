@@ -69,6 +69,22 @@ public class HomeViewModelTests
         Assert.True(fixture.Model.CanExecuteMain);
     }
 
+    [Fact]
+    public async Task OutOfDateBuild_ShowsUpdateAndRunsTheUpdateAction()
+    {
+        using var fixture = new Fixture();
+        fixture.Launcher.GetCurrentStatus().Returns(WheelWizardStatus.OutOfDate);
+        fixture.Launcher.Update().Returns(Ok());
+
+        await fixture.Model.RefreshAsync();
+
+        Assert.Equal(TranslationFunctions.t("action.update"), fixture.Model.ButtonText);
+        await fixture.Model.ExecuteMainAsync();
+
+        await fixture.Launcher.Received(1).Update();
+        await fixture.Launcher.DidNotReceive().Launch();
+    }
+
     [Theory]
     [InlineData(WheelWizardStatus.NotInstalled, "setup failed")]
     [InlineData(WheelWizardStatus.OutOfDate, "setup failed")]

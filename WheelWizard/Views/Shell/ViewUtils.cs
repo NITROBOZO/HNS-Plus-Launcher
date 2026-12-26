@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using WheelWizard.HnsPlus;
 using WheelWizard.RrRooms;
 using WheelWizard.Settings.Types;
 using WheelWizard.Views.Shell;
@@ -30,6 +31,9 @@ public static class ViewUtils
 
     public static void OpenRwfcPlayer(string? friendCode)
     {
+        if (HnsState.IsHnsApp)
+            return;
+
         var digits = new string((friendCode ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
         if (digits.Length != 12)
             return;

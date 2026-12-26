@@ -1,5 +1,6 @@
 ﻿using System.IO.Abstractions;
 using WheelWizard.AutoUpdating.Platforms;
+using WheelWizard.HnsPlus;
 using WheelWizard.Shared.Platform;
 
 namespace WheelWizard.AutoUpdating;
@@ -10,6 +11,8 @@ public static class AutoUpdatingExtensions
     {
         services.AddSingleton<IAutoUpdaterSingletonService, AutoUpdaterSingletonService>();
         services.AddSingleton<IBundleExtractionCleanupService, BundleExtractionCleanupService>();
+        services.AddSingleton<IHnsReleaseFeed, HnsReleaseFeed>();
+        services.AddSingleton<IHnsLauncherUpdatePlatform, HnsLauncherUpdatePlatform>();
 
         var implementationType = typeof(FallbackUpdatePlatform);
 #if WINDOWS

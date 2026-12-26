@@ -109,6 +109,7 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
     private readonly ILogger<GameLicenseSingletonService> _logger;
     private LicenseCollection Licenses { get; }
     private byte[]? _rksysData;
+    private string? _loadedRksysPath;
 
     public GameLicenseSingletonService(
         IMiiDbService miiService,
@@ -205,12 +206,10 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         {
             try
             {
-                var path = _fileSystem.Path.Combine(_distributionPaths.SaveFolderPath, GameRegion.GetGameId(region), "rksys.dat");
-                if (!_fileSystem.File.Exists(path))
+                var save = TryReadRksys(region);
+                if (save is null)
                     continue;
-                var data = _fileSystem.File.ReadAllBytes(path);
-                if (data.Length != RksysSize || Encoding.ASCII.GetString(data, 0, RksysMagic.Length) != RksysMagic)
-                    continue;
+                var data = save.Value.Data;
                 for (var slot = 0; slot < MaxPlayerNum; slot++)
                 {
                     var offset = RksysMagic.Length + slot * RkpdSize;
@@ -449,6 +448,8 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
             return Fail("Mii cannot be null.");
         if (userIndex is < 0 or >= MaxPlayerNum)
             return Fail("Invalid license index. Please select a valid license.");
+        if (IsGameRunning())
+            return Fail("Close the game before changing a license; it may overwrite the save.");
 
         var serialised = MiiSerializer.Serialize(newMii);
         if (serialised.IsFailure)
@@ -569,8 +570,8 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
             return Fail("Invalid license index. Please select a valid license.");
         if (_rksysData is null || !_settingsManager.PathsSetupCorrectly())
             return Fail("Invalid or unloaded rksys.dat data.");
-        if (IsDolphinRunning())
-            return Fail("Close Dolphin before changing your friend list, the game would undo the change.");
+        if (IsGameRunning())
+            return Fail("Close the game before changing your friend list; it may overwrite the save.");
 
         var path = RksysFilePath();
         var readResult = TryCatch(() => _fileSystem.File.ReadAllBytes(path), "Failed to load rksys.dat.");
@@ -812,6 +813,22 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
         }
     }
 
+    private bool IsGameRunning()
+    {
+        if (IsDolphinRunning())
+            return true;
+
+        try
+        {
+            return _processes.GetProcessIds("HNS-Plus").Any();
+        }
+        catch (Exception e)
+        {
+            _logger.LogDebug(e, "Could not check whether HNS Plus is running");
+            return true;
+        }
+    }
+
     private bool IsConfiguredExecutable(int processId, string executable)
     {
         var runningExecutable = _processes.GetExecutablePath(processId);
@@ -859,13 +876,10 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
 
     private OperationResult<byte[]> ReadRksys()
     {
+        _loadedRksysPath = null;
         try
         {
-            if (!_fileSystem.Directory.Exists(_distributionPaths.SaveFolderPath))
-                return Fail("Save folder not found");
-
-            // Dolphin uses the save of the game's region, so follow the game file instead of letting the user pick.
-            var currentRegion = _saveRegions.ResolveActiveRegion(_distributionPaths.SaveFolderPath);
+            var currentRegion = ResolveActiveLicenseRegion();
             if (currentRegion == MarioKartWiiEnums.Regions.None)
                 return Fail("No valid regions found");
 
@@ -878,16 +892,63 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
                     _settingsManager.Set(_settingsManager.FOCUSED_USER, 0);
             }
 
-            var saveFileFolder = _fileSystem.Path.Combine(_distributionPaths.SaveFolderPath, GameRegion.GetGameId(currentRegion));
-            var saveFile = _fileSystem.Directory.GetFiles(saveFileFolder, "rksys.dat", SearchOption.TopDirectoryOnly);
-            if (saveFile.Length == 0)
+            var save = TryReadRksys(currentRegion);
+            if (save is null)
                 return Fail("rksys.dat not found");
-            return _fileSystem.File.ReadAllBytes(saveFile[0]);
+            _loadedRksysPath = save.Value.Path;
+            return save.Value.Data;
         }
         catch
         {
             return Fail("Failed to load rksys.dat");
         }
+    }
+
+    private MarioKartWiiEnums.Regions ResolveActiveLicenseRegion()
+    {
+        var gameRegion = _saveRegions.GetGameFileRegion();
+        if (gameRegion != MarioKartWiiEnums.Regions.None)
+            return gameRegion;
+
+        var lastRegion = _settingsManager.Get<MarioKartWiiEnums.Regions>(_settingsManager.RR_REGION);
+        if (lastRegion != MarioKartWiiEnums.Regions.None)
+            return lastRegion;
+
+        return Enum.GetValues<MarioKartWiiEnums.Regions>()
+            .FirstOrDefault(region => region != MarioKartWiiEnums.Regions.None && TryReadRksys(region) is not null);
+    }
+
+    private (string Path, byte[] Data)? TryReadRksys(MarioKartWiiEnums.Regions region)
+    {
+        foreach (var path in GetRksysFileCandidates(region))
+        {
+            try
+            {
+                if (!_fileSystem.File.Exists(path))
+                    continue;
+
+                var data = _fileSystem.File.ReadAllBytes(path);
+                if (data.Length == RksysSize && Encoding.ASCII.GetString(data, 0, RksysMagic.Length) == RksysMagic)
+                    return (path, data);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        return null;
+    }
+
+    private IEnumerable<string> GetRksysFileCandidates(MarioKartWiiEnums.Regions region)
+    {
+        var gameId = GameRegion.GetGameId(region);
+        var nandFolder = _gameNand.Current.FolderPath;
+        if (!string.IsNullOrWhiteSpace(nandFolder))
+        {
+            var titleId = Convert.ToHexString(Encoding.ASCII.GetBytes(gameId)).ToLowerInvariant();
+            yield return _fileSystem.Path.Combine(nandFolder, "title", "00010004", titleId, "data", "rksys.dat");
+        }
+
+        yield return _fileSystem.Path.Combine(_distributionPaths.SaveFolderPath, gameId, "rksys.dat");
     }
 
     /// <summary>
@@ -911,6 +972,8 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
             return Fail("Cannot set name to an empty name.");
         if (userIndex is < 0 or >= MaxPlayerNum)
             return Fail("Invalid license index. Please select a valid license.");
+        if (IsGameRunning())
+            return Fail("Close the game before changing a license; it may overwrite the save.");
 
         var user = Licenses.Users[userIndex];
         var miiIsEmptyOrNoName = IsNoNameOrEmptyMii(user);
@@ -982,6 +1045,8 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
     {
         if (_rksysData == null || !_settingsManager.PathsSetupCorrectly())
             return Fail("Invalid save data or config is not setup properly.");
+        if (IsGameRunning())
+            return Fail("Close the game before changing a license; it may overwrite the save.");
 
         // Never write a save file with a wrong size, that would corrupt every license on it.
         if (_rksysData.Length != RksysSize)
@@ -993,6 +1058,9 @@ public class GameLicenseSingletonService : ObservablePollingService, IGameLicens
 
     private string RksysFilePath()
     {
+        if (_loadedRksysPath is not null)
+            return _loadedRksysPath;
+
         var currentRegion = _settingsManager.Get<MarioKartWiiEnums.Regions>(_settingsManager.RR_REGION);
         var saveFolder = _fileSystem.Path.Combine(_distributionPaths.SaveFolderPath, GameRegion.GetGameId(currentRegion));
         return _fileSystem.Path.Combine(saveFolder, "rksys.dat");

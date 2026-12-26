@@ -25,12 +25,13 @@ public partial class ProgressWindow : ModalContent
 
     private readonly Stopwatch _stopwatch = new();
     private readonly object _progressLock = new();
-    private int _progress = 0;
+    private double _progress = 0;
     private double? _totalMb = null;
     private readonly DispatcherTimer _updateTimer;
     private CancellationTokenSource? _downloadCancellationTokenSource;
     private double? _smoothedRemainingSeconds;
     private double _lastEstimateUpdateSeconds;
+    private bool _progressStalled;
 
     public bool WasCancellationRequested { get; private set; }
 
@@ -55,6 +56,7 @@ public partial class ProgressWindow : ModalContent
         {
             _smoothedRemainingSeconds = null;
             _lastEstimateUpdateSeconds = 0;
+            _progressStalled = false;
         }
 
         _stopwatch.Restart();
@@ -75,11 +77,11 @@ public partial class ProgressWindow : ModalContent
     private void InternalUpdate()
     {
         var elapsedSeconds = _stopwatch.Elapsed.TotalSeconds;
-        int progress;
+        double progress;
         double? remainingSeconds;
         lock (_progressLock)
         {
-            remainingSeconds = EstimateRemainingSeconds(elapsedSeconds);
+            remainingSeconds = _progressStalled ? null : EstimateRemainingSeconds(elapsedSeconds);
             progress = _progress;
         }
 
@@ -128,10 +130,26 @@ public partial class ProgressWindow : ModalContent
 
     public void UpdateProgress(int progress)
     {
+        UpdateProgress((double)progress);
+    }
+
+    public void UpdateProgress(double progress)
+    {
         var clampedProgress = Math.Clamp(progress, 0, 100);
         lock (_progressLock)
             _progress = clampedProgress;
         // No need to call InternalUpdate directly, it's handled by the timer
+    }
+
+    public ProgressWindow SetProgressStalled(bool isStalled = true)
+    {
+        lock (_progressLock)
+        {
+            _progressStalled = isStalled;
+            if (isStalled)
+                _smoothedRemainingSeconds = null;
+        }
+        return this;
     }
 
     private double? EstimateRemainingSeconds(double elapsedSeconds)

@@ -5,6 +5,8 @@ using WheelWizard.DiscImages;
 using WheelWizard.Dolphin.Discovery;
 using WheelWizard.Dolphin.Paths;
 using WheelWizard.DolphinInstaller;
+using WheelWizard.HnsPlus;
+using WheelWizard.Launching;
 using WheelWizard.Models.Enums;
 using WheelWizard.Recomp;
 using WheelWizard.Recomp.Domain;
@@ -369,6 +371,21 @@ public sealed class OnboardingService(
         CancellationToken cancellationToken
     )
     {
+        if (HnsState.IsHnsApp)
+        {
+            HnsState.Config.Mode = HnsState.WiiCompiledMode;
+            settings.Set(settings.ENABLE_RECOMP, true);
+            var hnsInstall = await services.GetRequiredService<ILauncherProvider>().GetActiveLauncher().Install();
+            if (hnsInstall.IsFailure)
+                return hnsInstall;
+            if (HnsState.WiiCompiledExecutable is null)
+                return Fail("WiiCompiled setup was cancelled or did not produce a game executable.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            CreateMiiDatabase();
+            return Complete();
+        }
+
         if (RecompInstall is not { } install || RecompData is not { } data)
             return Fail("WiiCompiled is not available on this system.");
 

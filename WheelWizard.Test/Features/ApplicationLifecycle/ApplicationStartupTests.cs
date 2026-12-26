@@ -3,6 +3,7 @@ using WheelWizard.ApplicationIntegration;
 using WheelWizard.ApplicationLifecycle;
 using WheelWizard.AutoUpdating;
 using WheelWizard.GameBanana.InstallRequests;
+using WheelWizard.HnsPlus;
 using WheelWizard.Launching;
 using WheelWizard.Models.Enums;
 using WheelWizard.Mods;
@@ -13,6 +14,7 @@ using WheelWizard.Shared.MessageTranslations;
 
 namespace WheelWizard.Test.Features.ApplicationLifecycle;
 
+[Collection("HNS app process state")]
 public class ApplicationStartupTests
 {
     [Theory]
@@ -65,6 +67,26 @@ public class ApplicationStartupTests
         await fixture.DiscordInvites.Received(1).LaunchAsync();
         fixture.Launchers.DidNotReceive().GetActiveLauncher();
         await fixture.Requests.DidNotReceiveWithAnyArgs().HandleAsync(default!);
+    }
+
+    [Fact]
+    public async Task HnsStartupChecksLauncherUpdatesWithoutStartingRwfcServices()
+    {
+        var previousIsHnsApp = HnsState.IsHnsApp;
+        HnsState.IsHnsApp = true;
+        try
+        {
+            var fixture = new Fixture();
+            await fixture.Startup.RunAsync(new StartupOptions(null, false));
+
+            await fixture.Updates.Received(1).CheckForUpdatesAsync();
+            await fixture.Badges.DidNotReceive().LoadBadgesAsync();
+            fixture.Live.DidNotReceive().Start();
+        }
+        finally
+        {
+            HnsState.IsHnsApp = previousIsHnsApp;
+        }
     }
 
     [Theory]

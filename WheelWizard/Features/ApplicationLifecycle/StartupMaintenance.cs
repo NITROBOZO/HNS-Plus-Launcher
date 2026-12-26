@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using WheelWizard.CustomDistributions;
 using WheelWizard.DolphinInstaller;
+using WheelWizard.HnsPlus;
 using WheelWizard.Onboarding;
 using WheelWizard.Recomp;
 
@@ -29,19 +30,22 @@ public sealed class StartupMaintenance(
             await Task.Run(managedDolphin.SyncSettings, cancellationToken);
 
             // The copy reports once per file; only a new whole percentage is worth a status line.
-            var lastPercent = -1;
-            var progress = new InlineProgress(value =>
+            if (!HnsState.IsHnsApp)
             {
-                var percent = (int)(value * 100);
-                if (Interlocked.Exchange(ref lastPercent, percent) != percent)
-                    showStatus(t("onboarding.rr_moving", new { percent }));
-            });
-            var result = await Task.Run(
-                () => migration.Migrate(() => showStatus(t("onboarding.rr_moving", new { percent = 0 })), progress),
-                cancellationToken
-            );
-            if (result.IsSuccess && result.Value == RetroRewindMigrationOutcome.Moved)
-                ApplyRecompPaths();
+                var lastPercent = -1;
+                var progress = new InlineProgress(value =>
+                {
+                    var percent = (int)(value * 100);
+                    if (Interlocked.Exchange(ref lastPercent, percent) != percent)
+                        showStatus(t("onboarding.rr_moving", new { percent }));
+                });
+                var result = await Task.Run(
+                    () => migration.Migrate(() => showStatus(t("onboarding.rr_moving", new { percent = 0 })), progress),
+                    cancellationToken
+                );
+                if (result.IsSuccess && result.Value == RetroRewindMigrationOutcome.Moved)
+                    ApplyRecompPaths();
+            }
 
             onboarding.MarkCompletedIfAlreadySetUp();
         }

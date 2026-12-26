@@ -37,6 +37,8 @@ public sealed class ModsLaunchService(IModManager modManager, IFileSystem fileSy
 
         foreach (var mod in mods)
         {
+            if (string.IsNullOrWhiteSpace(mod.Title) || mod.Title is "." or ".." || mod.Title.IndexOfAny(['/', (char)92, ':']) >= 0)
+                return Fail("Invalid mod folder name.");
             var modFolder = fileSystem.Path.Combine(ModsFolderPath, mod.Title);
             if (!fileSystem.Directory.Exists(modFolder))
                 continue;

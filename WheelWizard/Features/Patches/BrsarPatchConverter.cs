@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using WheelWizard.Shared.Binary;
 using static WheelWizard.Features.Patches.PatchConversionHelpers;
@@ -533,4 +534,91 @@ public static class BrsarPatchConverter
     private sealed record KnownBrsarHeader(string Magic, int Offset, int Size) : IHeaderOffset;
 
     private sealed record RwarHeader(int Offset, int Size) : IHeaderOffset;
+
+    // Keep group and file IDs stable. Rebuild only affected groups so larger
+    // replacements cannot overwrite their neighbours or the original disc.
+    public static byte[] ApplyFiles(byte[] source, Dictionary<int, byte[]> replacements)
+    {
+        if (!source.AsSpan().StartsWith("RSAR"u8))
+            throw new InvalidDataException("Invalid revo_kart.brsar.");
+        var data = source.ToArray();
+        int Read(int p) => BigEndianBinary.BufferToInt32(data, p);
+        void Write(int p, int value) => System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(p), value);
+        int info = Read(0x18) + 8;
+        List<int> Table(int pos) =>
+            ParseReferenceTable(data, ResolveDataRef(data, pos, info) ?? throw new InvalidDataException("Missing RSAR table."), info);
+        var entries = Table(info + 0x18);
+        var groups = Table(info + 0x20);
+        var parts = new Dictionary<int, (byte[] Main, byte[]? Wave)>();
+        foreach (var (id, b) in replacements)
+        {
+            if ((uint)id >= entries.Count || b.Length < 16 || !IsSupportedBrsarMagic(BinaryStrings.ReadAscii(b, 0, 4)))
+                throw new InvalidDataException($"Invalid sound file {id}.");
+            int size = BigEndianBinary.BufferToInt32(b, 8);
+            if (size < 16 || size > b.Length)
+                throw new InvalidDataException($"Invalid sound length for {id}.");
+            int offset = (size + 31) & ~31;
+            byte[]? wave = offset < b.Length ? b[offset..] : null;
+            if (wave != null && !wave.AsSpan().StartsWith("RWAR"u8))
+                throw new InvalidDataException($"Invalid wave archive for {id}.");
+            parts[id] = (b[..size], wave);
+            Write(entries[id], size);
+            if (wave != null)
+                Write(entries[id] + 4, wave.Length);
+        }
+        var found = new HashSet<int>();
+        using var output = new MemoryStream();
+        output.Write(data);
+        void Align()
+        {
+            while (output.Position % 32 != 0)
+                output.WriteByte(0);
+        }
+        foreach (int group in groups)
+        {
+            var items = Table(group + 0x20);
+            if (!items.Any(i => parts.ContainsKey(Read(i))))
+                continue;
+            foreach (int block in new[] { 0, 8 })
+            {
+                Align();
+                int start = (int)output.Position;
+                int original = Read(group + 0x10 + block);
+                foreach (int item in items)
+                {
+                    int id = Read(item);
+                    int pos = item + 4 + block;
+                    int length = Read(pos + 4);
+                    byte[]? replacement = null;
+                    if (parts.TryGetValue(id, out var pair))
+                    {
+                        found.Add(id);
+                        replacement = block == 0 ? pair.Main : pair.Wave;
+                    }
+                    int old = original + Read(pos);
+                    Write(pos, (int)output.Position - start);
+                    if (replacement != null)
+                    {
+                        Write(pos + 4, replacement.Length);
+                        output.Write(replacement);
+                    }
+                    else if (length != 0)
+                        output.Write(source, old, length);
+                    Align();
+                }
+                Write(group + 0x10 + block, start);
+                Write(group + 0x14 + block, (int)output.Position - start);
+            }
+        }
+        if (found.Count != parts.Count)
+            throw new InvalidDataException("No internal group for a requested sound ID.");
+        int end = checked((int)output.Length);
+        int file = Read(0x20);
+        Write(8, end);
+        Write(0x24, end - file);
+        Write(file + 4, end - file);
+        output.Position = 0;
+        output.Write(data);
+        return output.ToArray();
+    }
 }

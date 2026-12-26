@@ -11,6 +11,7 @@ using WheelWizard.CrashReporting;
 using WheelWizard.CustomDistributions;
 using WheelWizard.DiscImages;
 using WheelWizard.DolphinInstaller;
+using WheelWizard.HnsPlus;
 using WheelWizard.Recomp;
 using WheelWizard.Recomp.Domain;
 using WheelWizard.Settings;
@@ -148,9 +149,8 @@ public partial class OnboardingPage : UserControl, IBlockingPage
         base.OnAttachedToVisualTree(e);
         _retroRewind.Changed += RetroRewind_OnChanged;
         UpdateRetroRewindStatus();
-        // Retro Rewind is needed whichever way the user plays, so it downloads while they decide.
         if (_step != Step.DataLocation)
-            _ = _retroRewind.StartAsync();
+            StartRetroRewindIfNeeded();
     }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
@@ -341,8 +341,14 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     {
         if (_busy)
             return;
-        _ = _retroRewind.StartAsync();
+        StartRetroRewindIfNeeded();
         EnterFrontendChoice();
+    }
+
+    private void StartRetroRewindIfNeeded()
+    {
+        if (!HnsState.IsHnsApp)
+            _ = _retroRewind.StartAsync();
     }
 
     #endregion
@@ -700,7 +706,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
 
     private async Task InstallWiiCompiledAsync(CancellationToken cancellationToken)
     {
-        if (_retroRewind.State != BackgroundInstallState.Completed)
+        if (!HnsState.IsHnsApp && _retroRewind.State != BackgroundInstallState.Completed)
         {
             ShowProgress(_retroRewind.Percent, t("onboarding.wiicompiled_waiting"));
             // Backing out only stops the waiting; Retro Rewind keeps downloading for whichever path comes next.
@@ -856,7 +862,7 @@ public partial class OnboardingPage : UserControl, IBlockingPage
             StartInstall(InstallManagedDolphinAsync);
         else if (_step == Step.WiiCompiledInstalling)
         {
-            if (_retroRewind.State == BackgroundInstallState.Failed)
+            if (!HnsState.IsHnsApp && _retroRewind.State == BackgroundInstallState.Failed)
                 _ = _retroRewind.RetryAsync();
             StartInstall(InstallWiiCompiledAsync);
         }
@@ -889,6 +895,11 @@ public partial class OnboardingPage : UserControl, IBlockingPage
     {
         if (VisualRoot is null)
             return;
+        if (HnsState.IsHnsApp)
+        {
+            RetroRewindStatus.IsVisible = false;
+            return;
+        }
 
         var state = _retroRewind.State;
         var error = _retroRewind.Error;
@@ -919,7 +930,11 @@ public partial class OnboardingPage : UserControl, IBlockingPage
             ShowProgress(_retroRewind.Percent, t("onboarding.wiicompiled_waiting"));
     }
 
-    private void RetroRewindRetry_OnClick(object? sender, RoutedEventArgs e) => _ = _retroRewind.RetryAsync();
+    private void RetroRewindRetry_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (!HnsState.IsHnsApp)
+            _ = _retroRewind.RetryAsync();
+    }
 
     #endregion
 

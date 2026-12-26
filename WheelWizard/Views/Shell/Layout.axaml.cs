@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using WheelWizard.AutoUpdating;
 using WheelWizard.Branding;
 using WheelWizard.CrashReporting;
+using WheelWizard.HnsPlus;
 using WheelWizard.Localization;
 using WheelWizard.MiiImages.Views;
 using WheelWizard.Mods;
@@ -124,7 +125,14 @@ public partial class Layout : BaseWindow, IPollingListener
                 settingsPage.UpdateLayoutWidth(e.NewSize.Width - 64 - ContentArea.Margin.Left - ContentArea.Margin.Right);
         };
         _autoUpdater = autoUpdater;
-        _autoUpdater.UpdateAvailable += OnUpdateAvailable;
+        if (!HnsState.IsHnsApp)
+            _autoUpdater.UpdateAvailable += OnUpdateAvailable;
+        else
+        {
+            OnlineSectionText.IsVisible = false;
+            RoomsButton.IsVisible = false;
+            FriendsButton.IsVisible = false;
+        }
         UpdateVersionBadge();
 
         Navigation.PageChanged += Navigation_OnPageChanged;
@@ -157,7 +165,13 @@ public partial class Layout : BaseWindow, IPollingListener
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        Title = BrandingService.Branding.DisplayName;
+        Title = HnsState.IsHnsApp ? "HNS Plus Launcher" : BrandingService.Branding.DisplayName;
+        if (HnsState.IsHnsApp)
+        {
+            TitleLabel.Text = "HNS Plus";
+            MadeBy.Text = "Powered by Wheel Wizard";
+            SupportUsButton.Text = "Support Wheel Wizard team";
+        }
         VersionTagText.Text = $"v{BrandingService.Branding.Version}";
         UpdateModsButtonText();
         // UpdateModsActionIndicator();
@@ -174,6 +188,8 @@ public partial class Layout : BaseWindow, IPollingListener
     public async Task WaitForInitialContentAsync(CancellationToken cancellationToken)
     {
         await _loaded.Task.WaitAsync(cancellationToken);
+        if (HnsState.IsHnsApp)
+            return;
         LiveStatus.Start();
         LiveRooms.Start();
         var initialPageReady = Navigation.CurrentPage is HomePage home ? home.InitialContentReady : Task.CompletedTask;
@@ -204,6 +220,11 @@ public partial class Layout : BaseWindow, IPollingListener
 
     private void UpdateVersionBadge()
     {
+        if (HnsState.IsHnsApp)
+        {
+            VersionTagBorder.IsVisible = false;
+            return;
+        }
         var available = _autoUpdater.IsUpdateAvailable;
         VersionTagBorder.Classes.Set("UpdateAvailable", available);
         VersionTagBorder.IsHitTestVisible = available;
@@ -217,12 +238,20 @@ public partial class Layout : BaseWindow, IPollingListener
     {
         UpdateModsButtonText();
         UpdateMadeByText();
-        UpdatePlayerAndRoomCount();
-        UpdateLiveAlert();
+        if (!HnsState.IsHnsApp)
+        {
+            UpdatePlayerAndRoomCount();
+            UpdateLiveAlert();
+        }
     }
 
     private void UpdateMadeByText()
     {
+        if (HnsState.IsHnsApp)
+        {
+            MadeBy.Text = "Powered by Wheel Wizard";
+            return;
+        }
         var completeString = t("text.made_by_string", new { firstAuthor = "Patchzy", secondAuthor = "WantToBeeMe" });
         MadeBy.Text = completeString;
     }
@@ -665,7 +694,10 @@ public partial class Layout : BaseWindow, IPollingListener
 
     public bool CompleteContentEnabled => InteractionContent.IsEnabled;
 
-    public void ShowAppInfo() => Navigation.NavigateTo<SettingsPage>(typeof(AppInfo));
+    public void ShowAppInfo()
+    {
+        Navigation.NavigateTo<SettingsPage>(typeof(AppInfo));
+    }
 
     public void ShowSettings() => Navigation.NavigateTo<SettingsPage>();
 

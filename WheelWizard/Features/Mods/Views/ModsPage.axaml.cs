@@ -262,6 +262,34 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
             MessageTranslationHelper.ShowMessage(reloadResult.Error);
     }
 
+    private void OpenMyStuff_Click(object sender, RoutedEventArgs e) => OpenHnsFolder(false);
+
+    private void OpenPatches_Click(object sender, RoutedEventArgs e) => OpenHnsFolder(true);
+
+    private void OpenHnsFolder(bool patches)
+    {
+        try
+        {
+            var path = patches
+                ? HnsPlus.HnsPatches.Manual
+                : System.IO.Path.Combine(
+                    SettingsService.IsRecompModeActive()
+                        ? System.IO.Path.GetDirectoryName(
+                            HnsPlus.HnsState.WiiCompiledExecutable ?? throw new System.IO.IOException("Build WiiCompiled first.")
+                        )!
+                        : HnsPlus.HnsState.ModRoot,
+                    "hns",
+                    "My Stuff"
+                );
+            System.IO.Directory.CreateDirectory(path);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageTranslationHelper.ShowMessage(new OperationError { Message = ex.Message, Exception = ex });
+        }
+    }
+
     private async void ImportMod_Click(object sender, RoutedEventArgs e)
     {
         var selectedFiles = await FilePicker.OpenFilePickerAsync(

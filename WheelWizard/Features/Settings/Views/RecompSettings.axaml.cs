@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using WheelWizard.HnsPlus;
 using WheelWizard.Recomp;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Desktop.Storage;
@@ -52,6 +53,13 @@ public partial class RecompSettings : UserControl
         RecompInstallService = recompInstallService;
         InitializeComponent();
 
+        if (HnsState.IsHnsApp)
+        {
+            InstallationSectionLabel.Text = "HNS Plus WiiCompiled";
+            NotInstalledMessage.Text = "Build WiiCompiled from Home using your own PAL RMCP01 game dump.";
+            UninstallButton.IsVisible = false;
+        }
+
         // Config.toml is also written by the in-game settings bar, so opening the page rereads the
         // file rather than trusting whatever was loaded at startup.
         RecompSettingsFile.ReloadSettings(RecompPaths.ConfigFilePath);
@@ -66,7 +74,13 @@ public partial class RecompSettings : UserControl
         GxWorker.IsCheckedChanged += GxWorker_OnChanged;
     }
 
-    private bool IsInstalled => RecompInstallService is { IsInstalled: true };
+    private bool IsInstalled =>
+        HnsState.IsHnsApp ? HnsState.WiiCompiledExecutable is not null : RecompInstallService is { IsInstalled: true };
+
+    private string InstallFolderPath =>
+        HnsState.IsHnsApp && HnsState.WiiCompiledExecutable is { } executable
+            ? fileSystem.Path.GetDirectoryName(executable)!
+            : RecompEnvironment?.InstallFolderPath ?? RecompPaths.InstallFolderPath;
 
     private void LoadSettings()
     {
@@ -78,15 +92,18 @@ public partial class RecompSettings : UserControl
             VideoBorder.IsEnabled = installed;
             InstallationBorder.IsEnabled = installed;
 
-            var installFolder = RecompEnvironment?.InstallFolderPath ?? RecompPaths.InstallFolderPath;
+            var installFolder = InstallFolderPath;
             InstallLocationText.Text = installFolder;
             OpenInstallFolder.IsEnabled = installed && fileSystem.Directory.Exists(installFolder);
-            UninstallButton.IsEnabled = installed;
-            WiiCompiledVersionText.Text = t(
-                "helper_text.installed_version",
-                new { version = installed ? t("state.loading") : t("state.unknown") }
-            );
-            if (installed)
+            UninstallButton.IsEnabled = installed && !HnsState.IsHnsApp;
+            WiiCompiledVersionText.Text = HnsState.IsHnsApp
+                ? installed && !string.IsNullOrWhiteSpace(HnsState.Config.ModVersion)
+                    ? $"v{HnsState.Config.ModVersion}"
+                    : installed
+                        ? "Built by HNS Plus Launcher"
+                        : t("state.unknown")
+                : t("helper_text.installed_version", new { version = installed ? t("state.loading") : t("state.unknown") });
+            if (installed && !HnsState.IsHnsApp)
                 _ = RefreshWiiCompiledVersionAsync();
 
             LoadVideoSettings();
@@ -340,14 +357,14 @@ public partial class RecompSettings : UserControl
 
     private void OpenInstallFolder_OnClick(object? sender, RoutedEventArgs e)
     {
-        var installFolder = RecompEnvironment?.InstallFolderPath ?? RecompPaths.InstallFolderPath;
+        var installFolder = InstallFolderPath;
         if (fileSystem.Directory.Exists(installFolder))
             FilePicker.OpenFolderInFileManager(installFolder);
     }
 
     private async void Uninstall_OnClick(object? sender, RoutedEventArgs e)
     {
-        if (RecompInstallService is null)
+        if (HnsState.IsHnsApp || RecompInstallService is null)
             return;
 
         var extraText =

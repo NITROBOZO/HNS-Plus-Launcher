@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WheelWizard.HnsPlus;
 
 namespace WheelWizard.Recomp;
 
@@ -42,6 +43,9 @@ public sealed class RecompRetroWfcPayloadProbe(IHttpClientFactory httpClientFact
 
     public async Task<bool> IsReachableAsync(CancellationToken cancellationToken = default)
     {
+        if (HnsState.IsHnsApp)
+            return false;
+
         lock (_cacheLock)
         {
             if (DateTimeOffset.UtcNow - _cachedAtUtc < ResultLifetime)

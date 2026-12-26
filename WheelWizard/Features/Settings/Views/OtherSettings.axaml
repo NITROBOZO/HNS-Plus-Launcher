@@ -33,7 +33,7 @@
                 </Border>
             </Grid>
 
-            <components1:FormFieldLabel Text="{loc:T section.retro_rewind}" Margin="0,0,0,4" />
+            <components1:FormFieldLabel x:Name="DistributionSectionLabel" Text="{loc:T section.retro_rewind}" Margin="0,0,0,4" />
             <StackPanel Spacing="4" Margin="0,0,0,7">
                 <Border Classes="SettingsBlockStyle SettingsRowStyle SettingsRowTop">
                     <Grid ColumnDefinitions="*,Auto" MinHeight="40">
@@ -42,8 +42,8 @@
                                     Spacing="3"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Center">
-                            <components1:FormFieldLabel Text="{loc:T option.launch_rr_on_startup}" />
-                            <SelectableTextBlock Classes="TinyText"
+                            <components1:FormFieldLabel x:Name="LaunchOnStartupLabel" Text="{loc:T option.launch_rr_on_startup}" />
+                            <SelectableTextBlock x:Name="LaunchOnStartupHelperText" Classes="TinyText"
                                        Text="{loc:T helper_text.launch_rr_on_startup}"
                                        TextAlignment="Left"
                                        TextWrapping="Wrap" />
@@ -64,7 +64,7 @@
                                     Spacing="3"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Center">
-                            <components1:FormFieldLabel Text="{loc:T option.retro_rewind_installation}" />
+                            <components1:FormFieldLabel x:Name="InstallationLabel" Text="{loc:T option.retro_rewind_installation}" />
                             <SelectableTextBlock x:Name="RetroRewindVersionText"
                                        Classes="TinyText"
                                        TextAlignment="Left"
@@ -90,8 +90,8 @@
                                     Spacing="3"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Center">
-                            <components1:FormFieldLabel Text="{loc:T option.retro_rewind_folder}" />
-                            <SelectableTextBlock Classes="TinyText"
+                            <components1:FormFieldLabel x:Name="GameFolderLabel" Text="{loc:T option.retro_rewind_folder}" />
+                            <SelectableTextBlock x:Name="GameFolderHelperText" Classes="TinyText"
                                        Text="{loc:T helper_text.retro_rewind_folder}"
                                        TextAlignment="Left"
                                        TextWrapping="Wrap" />

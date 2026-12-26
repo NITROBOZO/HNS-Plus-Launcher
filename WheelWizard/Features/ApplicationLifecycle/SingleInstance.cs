@@ -7,7 +7,7 @@ using Testably.Abstractions;
 
 namespace WheelWizard.ApplicationLifecycle;
 
-/// <summary>Launches of Wheel Wizard that were handed to the instance that is already running.</summary>
+/// <summary>Launches of this HNS Plus client that were handed to the instance that is already running.</summary>
 public interface IInstanceActivations
 {
     /// <summary>
@@ -19,18 +19,18 @@ public interface IInstanceActivations
 
 public enum SingleInstanceRole
 {
-    /// <summary>This is the only Wheel Wizard; it keeps the lock until it exits.</summary>
+    /// <summary>This is the only HNS Plus client; it keeps the lock until it exits.</summary>
     Primary,
 
-    /// <summary>Another Wheel Wizard is running and took over this launch's arguments.</summary>
+    /// <summary>Another HNS Plus client is running and took over this launch's arguments.</summary>
     HandedOver,
 
-    /// <summary>Another Wheel Wizard holds the lock but did not answer.</summary>
+    /// <summary>Another HNS Plus client holds the lock but did not answer.</summary>
     Unresponsive,
 }
 
 /// <summary>
-/// Keeps Wheel Wizard to one running copy per user, since two would install into the same folders at once. The
+/// Keeps HNS Plus to one running copy per user, since two would install into the same folders at once. The
 /// first copy holds a lock file and listens on a pipe; a later launch passes its arguments (a protocol link, a
 /// Discord invite, <c>--launch</c>) to it and exits. A copy that is still exiting, such as the one an update
 /// restarts from, is waited for.
@@ -65,7 +65,7 @@ public sealed class SingleInstance : IInstanceActivations, IDisposable
         var directory = InstanceDirectory();
         fileSystem.Directory.CreateDirectory(directory);
         // Short, since a socket path is limited to about 100 characters and macOS temp folders are long.
-        var name = $"ww-{UserTag()}";
+        var name = $"hnsplus-{UserTag()}";
         var lockFilePath = fileSystem.Path.Combine(directory, name + ".lock");
         // Pipe names on Windows are machine wide; elsewhere a rooted name is the socket's path.
         var pipeName = OperatingSystem.IsWindows() ? name : fileSystem.Path.Combine(directory, name + ".sock");

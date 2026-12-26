@@ -62,7 +62,7 @@ public class Program : IDesignerEntryPoint
                 Setup(serviceProvider);
                 serviceProvider.GetRequiredService<MiiControlThemes>().Install(app.Resources);
                 serviceProvider.GetRequiredService<WindowAppearance>().Install(app.Resources);
-                return serviceProvider.GetRequiredService<IDesktopStartup>();
+                return new HnsPlus.HnsDesktopStartup(serviceProvider);
             });
 
             // Start the application
@@ -236,20 +236,19 @@ public class Program : IDesignerEntryPoint
         }
         else
         {
-            // Resolve all relative paths based on the WheelWizard executable's directory by default
+            // Resolve all relative paths based on the HNS Plus executable's directory by default
             var executableDirectory = fileSystem.Path.GetDirectoryName(Environment.ProcessPath);
             if (!string.IsNullOrWhiteSpace(executableDirectory))
                 Environment.CurrentDirectory = executableDirectory;
         }
 
-        // Enable overriding this base/working directory through the `WW_BASEDIR` environment variable
-        // (this can be relative to the default WheelWizard working directory as well).
-        // This override also influences the `portable-ww.txt` portability check.
-        var whWzBaseDir = Environment.GetEnvironmentVariable("WW_BASEDIR") ?? string.Empty;
+        // Keep the HNS Plus working-directory override separate from Wheel Wizard's.
+        // This override also influences the `portable-hnsplus.txt` portability check.
+        var hnsPlusBaseDir = Environment.GetEnvironmentVariable("HNSPLUS_BASEDIR") ?? string.Empty;
         try
         {
-            var whWzBaseDirAbsolute = fileSystem.Path.GetFullPath(whWzBaseDir);
-            Environment.CurrentDirectory = whWzBaseDirAbsolute;
+            var hnsPlusBaseDirAbsolute = fileSystem.Path.GetFullPath(hnsPlusBaseDir);
+            Environment.CurrentDirectory = hnsPlusBaseDirAbsolute;
         }
         catch
         {
@@ -260,8 +259,6 @@ public class Program : IDesignerEntryPoint
     private static void Setup(IServiceProvider serviceProvider)
     {
         serviceProvider.GetRequiredService<ISettingsStartupInitializer>().Initialize();
-        var registration = serviceProvider.GetRequiredService<IUrlProtocolRegistration>().EnsureRegistered(Environment.ProcessPath);
-        if (registration.IsFailure)
-            Log.Warning(registration.Error.Exception, "URL protocol registration failed: {Message}", registration.Error.Message);
+        // The upstream wheelwizard: scheme remains owned by Wheel Wizard.
     }
 }

@@ -106,7 +106,7 @@
             <shellControls:SidebarRadioButton IconData="{StaticResource Home}"
                                            Text="{loc:T page_title.home}"
                                            PageType="{x:Type shellViews:HomePage}"
-                                           IsChecked="True" />
+                                           IsChecked="True" x:Name="HomeButton" />
             <shellControls:SidebarRadioButton IconData="{StaticResource UserCircle}"
                                            PageType="{x:Type community:UserProfilePage}"
                                            Text="{loc:T page_title.my_profiles}" x:Name="MyProfilesButton" />
@@ -116,7 +116,7 @@
             <shellControls:SidebarRadioButton IconData="{StaticResource Shirt}"
                                            PageType="{x:Type miis:MiiListPage}"
                                            Text="{loc:T page_title.my_miis}" />
-            <TextBlock Text="{loc:T attribute.status_online}" Classes="SidebarSectionText" />
+            <TextBlock Text="{loc:T attribute.status_online}" Classes="SidebarSectionText" x:Name="OnlineSectionText" />
             <!-- Repurposing this translation from values -->
             <shellControls:SidebarRadioButton IconData="{StaticResource RoomUsers}"
                                            PageType="{x:Type rooms:RoomsPage}"
@@ -125,9 +125,6 @@
                                            BoxIconData="{StaticResource UserCouple}"
                                            BoxIconSize="14"
                                            BoxTip="{loc:T hover.players_online.none}" />
-            <shellControls:SidebarRadioButton IconData="{StaticResource Award}"
-                                           PageType="{x:Type community:LeaderboardPage}"
-                                           Text="{loc:T page_title.leaderboard}" />
             <shellControls:SidebarRadioButton IconData="{StaticResource Friends}"
                                            Text="{loc:T page_title.friends}" x:Name="FriendsButton"
                                            PageType="{x:Type community:FriendsPage}"

@@ -3,11 +3,14 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using WheelWizard.CustomDistributions;
 using WheelWizard.CustomDistributions.Presentation;
+using WheelWizard.HnsPlus;
+using WheelWizard.Launching;
 using WheelWizard.Recomp;
 using WheelWizard.Settings;
 using WheelWizard.Shared.Desktop.Storage;
 using WheelWizard.Shared.MessageTranslations;
 using WheelWizard.Views.Dialogs;
+using WheelWizard.WiiManagement;
 
 namespace WheelWizard.Settings.Views;
 
@@ -25,12 +28,18 @@ public partial class OtherSettings : UserControl
 
     private ISettingsManager SettingsService { get; }
 
+    private ILauncherProvider Launchers { get; }
+
+    private IGameNandLocator GameNandLocator { get; }
+
     public OtherSettings(
         IFileSystem fileSystem,
         IFilePickerService filePicker,
         ICustomDistributionPaths distributionPaths,
         ICustomDistributionSingletonService customDistributionSingletonService,
-        ISettingsManager settingsService
+        ISettingsManager settingsService,
+        ILauncherProvider launchers,
+        IGameNandLocator gameNandLocator
     )
     {
         this.fileSystem = fileSystem;
@@ -38,8 +47,10 @@ public partial class OtherSettings : UserControl
         DistributionPaths = distributionPaths;
         CustomDistributionSingletonService = customDistributionSingletonService;
         SettingsService = settingsService;
+        Launchers = launchers;
+        GameNandLocator = gameNandLocator;
         InitializeComponent();
-        _settingsAreDisabled = !SettingsService.DolphinPathsSetupCorrectly();
+        _settingsAreDisabled = !HnsState.IsHnsApp && !SettingsService.DolphinPathsSetupCorrectly();
         DisabledWarningText.IsVisible = _settingsAreDisabled;
 
         // Recomp can be enabled with only a game image configured. Disable the Dolphin-only
@@ -52,6 +63,19 @@ public partial class OtherSettings : UserControl
             LoadSettings();
         ForceLoadSettings();
         RefreshRetroRewindVersion();
+        if (HnsState.IsHnsApp)
+        {
+            DistributionSectionLabel.Text = "HNS Plus";
+            LaunchOnStartupLabel.Text = "Launch HNS Plus on startup";
+            LaunchOnStartupHelperText.Text = "Start HNS Plus when Wheel Wizard opens.";
+            InstallationLabel.Text = "HNS Plus version";
+            GameFolderLabel.Text = "HNS Plus folder";
+            GameFolderHelperText.Text = "The installed HNS Plus mod and files.";
+            DolphinReinstallButton.Text = "Update";
+            DolphinReinstallButton.Tone = WheelWizard.Views.Components.ActionButtonTone.Secondary;
+            OpenGameFolderButton.IsEnabled = fileSystem.Directory.Exists(HnsState.ModRoot);
+            OpenSaveFolderButton.IsEnabled = fileSystem.Directory.Exists(GameNandLocator.Current.FolderPath);
+        }
 
         // Attach event handlers after loading settings to avoid unwanted triggers
         LaunchRrOnStartup.IsCheckedChanged += ClickLaunchRrOnStartup;
@@ -80,10 +104,20 @@ public partial class OtherSettings : UserControl
             EnableRecomp.IsChecked = SettingsService.Get<bool>(SettingsService.ENABLE_RECOMP);
         else if (RecompPlatform.IsWindowsTooOld)
             EnableRecompHelperText.Text = t("helper_text.recomp_needs_newer_windows");
+
+        if (HnsState.IsHnsApp && recompSupported)
+            EnableRecompHelperText.Text = "Uses WiiCompiled as the home-page launcher. Turn this off to use Dolphin and HNS Plus instead.";
     }
 
     private void RefreshRetroRewindVersion()
     {
+        if (HnsState.IsHnsApp)
+        {
+            RetroRewindVersionText.Text = string.IsNullOrWhiteSpace(HnsState.Config.ModVersion)
+                ? "Not installed"
+                : $"v{HnsState.Config.ModVersion}";
+            return;
+        }
         var version = CustomDistributionSingletonService.RetroRewind.GetCurrentVersion()?.ToString() ?? t("state.unknown");
         RetroRewindVersionText.Text = t("helper_text.installed_version", new { version = version });
     }
@@ -95,11 +129,26 @@ public partial class OtherSettings : UserControl
 
     private void ClickEnableRecomp(object? sender, RoutedEventArgs e)
     {
-        SettingsEditing.Set(SettingsService, SettingsService.ENABLE_RECOMP, EnableRecomp.IsChecked == true);
+        var enabled = EnableRecomp.IsChecked == true;
+        SettingsEditing.Set(SettingsService, SettingsService.ENABLE_RECOMP, enabled);
+        if (HnsState.IsHnsApp)
+        {
+            HnsState.Config.Mode = enabled ? HnsState.WiiCompiledMode : HnsState.DolphinMode;
+            HnsState.Save();
+        }
     }
 
     private async void Reinstall_RetroRewind(object sender, RoutedEventArgs e)
     {
+        if (HnsState.IsHnsApp)
+        {
+            var hnsResult = await Launchers.GetActiveLauncher().Update();
+            if (hnsResult.IsFailure)
+                MessageTranslationHelper.ShowMessage(hnsResult.Error);
+            RefreshRetroRewindVersion();
+            return;
+        }
+
         var progressWindow = new ProgressWindow();
         OperationResult result;
         try
@@ -123,11 +172,25 @@ public partial class OtherSettings : UserControl
 
     private void OpenSaveFolder_OnClick(object? sender, RoutedEventArgs e)
     {
+        if (HnsState.IsHnsApp)
+        {
+            FilePicker.OpenFolderInFileManager(GameNandLocator.Current.FolderPath);
+            return;
+        }
         FilePicker.OpenFolderInFileManager(DistributionPaths.SaveFolderPath);
     }
 
     private void GameFileFolder_Click(object? sender, RoutedEventArgs e)
     {
+        if (HnsState.IsHnsApp)
+        {
+            var path = HnsState.IsWiiCompiled
+                ? Path.GetDirectoryName(HnsState.WiiCompiledExecutable ?? HnsState.ModRoot)!
+                : HnsState.ModRoot;
+            if (fileSystem.Directory.Exists(path))
+                FilePicker.OpenFolderInFileManager(path);
+            return;
+        }
         if (!fileSystem.Directory.Exists(DistributionPaths.RootFolderPath))
             return;
 

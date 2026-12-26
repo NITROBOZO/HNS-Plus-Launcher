@@ -71,6 +71,8 @@
                     <MenuFlyout>
                         <components:SplitButtonItem Header="{loc:T action.browse}" IconData="{StaticResource Search}" Click="BrowseMod_Click" />
                         <components:SplitButtonItem Header="{loc:T action.import}" IconData="{StaticResource FileImport}" Click="ImportMod_Click" />
+                        <components:SplitButtonItem Header="Open My Stuff" IconData="{StaticResource FileImport}" Click="OpenMyStuff_Click" />
+                        <components:SplitButtonItem Header="Open Patches folder" IconData="{StaticResource FileImport}" Click="OpenPatches_Click" />
                     </MenuFlyout>
                 </components:SplitButton.Flyout>
             </components:SplitButton>
@@ -87,6 +89,8 @@
                     <MenuFlyout>
                         <components:SplitButtonItem Header="{loc:T action.browse}" IconData="{StaticResource Search}" Click="BrowseMod_Click" />
                         <components:SplitButtonItem Header="{loc:T action.import}" IconData="{StaticResource FileImport}" Click="ImportMod_Click" />
+                        <components:SplitButtonItem Header="Open My Stuff" IconData="{StaticResource FileImport}" Click="OpenMyStuff_Click" />
+                        <components:SplitButtonItem Header="Open Patches folder" IconData="{StaticResource FileImport}" Click="OpenPatches_Click" />
                     </MenuFlyout>
                 </components:SplitButton.Flyout>
             </components:SplitButton>
