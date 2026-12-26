@@ -39,3 +39,7 @@ The internal assembly name stays `WheelWizard` for Avalonia resource compatibili
 ## License and credits
 
 Distributed under [GNU GPL v3](LICENSE). See the [original Wheel Wizard README](UPSTREAM-README.md) for upstream documentation and credits. Please report HNS-specific issues to this fork.
+
+## Release source and licensing audit
+
+See the [source verification and licensing audit](docs/licensing/LICENSE-AUDIT.md). The [HNS Plus 208.1 release](https://github.com/NITROBOZO/HNS-Plus/releases/tag/hns-208.1) includes the matching supplemental source archive and binary hashes. Asset redistribution permissions and complete corresponding source coverage for every bundled third-party tool remain unresolved.

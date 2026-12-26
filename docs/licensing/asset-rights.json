@@ -1,0 +1,502 @@
+[
+  {
+    "file": "hns/Courses/hc1.szs",
+    "sha256": "afca3113c783447fca9c06b4c7d384ec542b8a03a0d22b3fc1e134e23b8e25c4",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc10.szs",
+    "sha256": "22974634c21199a14e1d7a785d00f25391b831cfbb77973ac1ec353ce90749f1",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc100.szs",
+    "sha256": "5c57f9008c68128a92bc16b1eedc2cc669c45302efb3e5c421600d6b7a50203e",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc101.szs",
+    "sha256": "11fd891e6bf5e0862286b6308068e9e60065946a56d8d8befcd9507455f2c3fe",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc11.szs",
+    "sha256": "80564925f2bdc728f2b80f3e140464e7b3b6cd2e62cec0730a5580d8e8e5628e",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc12.szs",
+    "sha256": "db2e98938542d1be38baa3ef97f7ea9ad326bbe9e48eac007e6513ebad86995c",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc13.szs",
+    "sha256": "4123d9abee151ae6aaaf754c512fa302de97526af645a7da3eef246d4db4c134",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc14.szs",
+    "sha256": "6eced6caa9592b71b1c79fb631aa7cd245e60ce40e2374728b269f8d03b9088f",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc15.szs",
+    "sha256": "2f0a65a6626a5922d97ad143ffe2e9b12020642e2987dd0092907cb02a2f3284",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc16.szs",
+    "sha256": "a902a02777727e3f33eb64edf0766d2876b18df4c7118f6e1f259376a0bab716",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc2.szs",
+    "sha256": "35d5fd2d85696c1dcfbf3bb166850d9a7a379d34cd20661d39f24fb59bd15da6",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc29.szs",
+    "sha256": "7904db0fe7115f2f7811d96eee84e6d055c470052092db9e625de4b37ef1bf27",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc3.szs",
+    "sha256": "5a886dfa03aa363e9e7065875b985135e7fb2493b6312176db503fcca95e54e8",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc30.szs",
+    "sha256": "7d443a5723433d58211cb2a917d9ddc05190060d2fb898294af6a763f192651e",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc31.szs",
+    "sha256": "f057e50f20e7f91ee8272f6b369f7fb5b36f836036eda6559350e18b930c3c08",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc32.szs",
+    "sha256": "171e5f00d8f50308228491e6b0f1821d0261a410d4ef20c59a4e838735e883bf",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc33.szs",
+    "sha256": "8a9510871625eeeed1f7fc37656f4e21ce81c7143cbfc8b86108c5c21c7ef28b",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc34.szs",
+    "sha256": "7fa82b7082b0d6e55b26d15f37c3ecee9f765c3fe66f002386ee06c15d614be0",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc35.szs",
+    "sha256": "645105bc4cb9d499d187ed2f02c9b6e149f1108dcb65385b1104bd8ed1c18cec",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc36.szs",
+    "sha256": "b396631d35851b6d75d2fc32909f79b58356497723c4dcc5b3e79d3b55edf0a9",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc37.szs",
+    "sha256": "80d869645ccea214d0a32237956b9ccd00795cf1a3afbe69abc3b820bc7ac728",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc38.szs",
+    "sha256": "4cd3131bc83e889bd1cdc59a555e01079dba1d9d3a53c1db437a89369ede76af",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc39.szs",
+    "sha256": "674740d593667c4c715f7a3072e7b6c08960f315adea80bd63133b8d49249d55",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc4.szs",
+    "sha256": "dec23f7620603292ebb858f20e328e4acd34690a3f7a999a6ad2c8880dcf5b84",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc40.szs",
+    "sha256": "c0ededae4789bfe7556034b17e97a4a3a2b8837a6ccf094c1b282234ad8cbc79",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc41.szs",
+    "sha256": "cb442a1c7d62c468e670ad314e58f6e7bc41543b810c36c597d12b91d6cec50a",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc42.szs",
+    "sha256": "2064a0f4207e803a973a9a1eb6342943430e31729cf3838d60a9730e4a29ee0c",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc43.szs",
+    "sha256": "c5e7cf90fb2ef95372c1166da8b051869dac1688c27965f672e4469d0f6247ba",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc44.szs",
+    "sha256": "5689ca912545823486f2b1e4404b9304edc757f19e3b146613cc4c5e39876782",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc45.szs",
+    "sha256": "ee461c1ffffef9623282b411813a97e7bc2e275afe7cbb06db5b2a8e811b18d4",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc46.szs",
+    "sha256": "521e07a876a21de652bedc9e0a128abbf1f9307d02baec9b3c679e9211e75816",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc47.szs",
+    "sha256": "e894277cfddf56e2dcc1e49a2cb1a9230a9b3ef3480bb1072a0647c972df7bc9",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc48.szs",
+    "sha256": "afc13ba34a15f04ea5d8a68b442e4d2c77a5ac81a5c500262a00bf18499b6ba8",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc49.szs",
+    "sha256": "4f88862f5eabf16f1c9fa644e0ce169c1de05e4856723948600b5b1ee7b2b182",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc5.szs",
+    "sha256": "87bcfa930f55ab0b9cb162391e21d00ced6ca66bb35a6b31b02f7435092a32b6",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc50.szs",
+    "sha256": "8c53f933f165a7e8e39ceb7ecf266491ae7c011240f4d154f4c086f38da244dc",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc51.szs",
+    "sha256": "e2fc5ea7cd4bbe423791bc7540c35d95e6df206ee92d87a7583d4c6f0f4827c1",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc52.szs",
+    "sha256": "8e11a232a1aa97a5992a9e090ee8fc2c4222e6b8886112f6021389875c8376a3",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc53.szs",
+    "sha256": "91c60ec0129cfa28080a6101ce2840ec8e432d458db71ffb89bca32e8109dd7e",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc54.szs",
+    "sha256": "1f20cd3e595786c2cc83439a0f923a6b2edda233a73ae39e8df9482716d5c7da",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc55.szs",
+    "sha256": "203ff0be8b099a794dc23ef1da939e99960b48588fd43f2d2c9654ed01d54fb4",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc56.szs",
+    "sha256": "f858cef149bbf13f157b9143eecd23250ae0c594eda7c1a20563fdf708a8137c",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc57.szs",
+    "sha256": "b144d91513987c5d1710523d35071e36cdcc9b0d88084dc519f138bf78c9c8d6",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc58.szs",
+    "sha256": "537757179562ba526b23e7b4ff1f5a5e9c3929c82bda646ae35b4125178a235f",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc59.szs",
+    "sha256": "15fb6b2c3d8f86c174b6cd9eb0479ebcedf6f5b57db20b834bbf8bb70b4b535e",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc6.szs",
+    "sha256": "f1f34ef1a7e9db9fc908becdee8b121f9b9d70c4a325f6c3cde503e4d4b055a0",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc60.szs",
+    "sha256": "3c7bbc42fa9a363fb116912e075b06f1dea81e8d0ea1b43b861c862b1ded1b3d",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc61.szs",
+    "sha256": "77fb7ca771aa1747e29b8e45c3c61f8f691928e150a1a7cba2ab5af1022f2096",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc62.szs",
+    "sha256": "2171fb54d9f49ffb2c4e9917cd0f3751171b69154ed217f1144b1abe3815a16b",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc63.szs",
+    "sha256": "87968ecc9e8361bac01a1d90e0bc4566432650c02b5413c2eb88ef3d576c1ac2",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc64.szs",
+    "sha256": "246534b07c3da2ea7bb9255c838184234e89acaa2bc9f7a4009685cb66f1fb49",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc65.szs",
+    "sha256": "acf1c4feaeab0b6f2eee064b47b0062e48e55aca0a55cac46b77609bc057e09f",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc66.szs",
+    "sha256": "df9eb90c9d7c68c9b16e338d228e8692ea3362ef3011b1bcfcec6bd88e87efcf",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc67.szs",
+    "sha256": "7279429979ed360fd16c0110780daa84c0e6d25607c9e735f064e854f86fc2da",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc68.szs",
+    "sha256": "1ba33df4edecef3eb3e3c0a6d769f64101ffb2b318afce3481f0d44d0317b12e",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc69.szs",
+    "sha256": "6b8b37973270a375abc6d4785084bf52511e05e9e8bba0c594d0c5c96145dc8b",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc7.szs",
+    "sha256": "10f23efb34af334c5a949ce4aa9e34328ea59300ff3781bcc1631ee34daed8bb",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc70.szs",
+    "sha256": "1bbcb09d57bae7046df1654d4c6b63d2f3ac361c370fd4c8d30f5ba623d970b6",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc71.szs",
+    "sha256": "0643d704c500072f91807e10b8a70c1c6b02bb940dcf3bc96c15c6c94b129c53",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc72.szs",
+    "sha256": "6324ca460572e876b876258dc14dff2ddc4442322ed2ea3391eafad91c0f34f7",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc73.szs",
+    "sha256": "98b207d5b65c051242925f44b904efd642aae68b150a8c1c42f3831cc838af0f",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc74.szs",
+    "sha256": "5bf66d402f5551052ee179f23297f2c6af0536382a08e2388603426ba8c456ce",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc75.szs",
+    "sha256": "039d65b6ba4640b6938078cc33b3f8ccdc0290082aa0a010b76d8a7685c4199a",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc76.szs",
+    "sha256": "c86ea0ccb3c7ca6f9091da1a8c48ef470ddfc50ffb99892fc63bcc73fe0614ed",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc77.szs",
+    "sha256": "59ce4801942da5b86d51b5554c0435a333d44ce54da2b31247da3719579da2ca",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc78.szs",
+    "sha256": "b447bb70fd5af2d1385742f8f4fce85eec4d462d67727d9274efc876533ba0b0",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc79.szs",
+    "sha256": "28ebe1f9d94518eddca7a5fb275b6f162474bb516ebec9a3ac1da16b55688645",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc8.szs",
+    "sha256": "09d7ba09b384589862c3772c2091895879ebaab2d426bad344f580446526cdba",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc80.szs",
+    "sha256": "35c43d7832bdf301c3e657b7507c20188f6b2d76bea31a81168a4aaf49850193",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc81.szs",
+    "sha256": "34f46ea9474a3903c718c10db23555d71205e22e09b4f5a622999cd544f1b8d5",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc82.szs",
+    "sha256": "9adc52e1a910bcdce5bc1154ac67d2d9c033705f5672fe3c3d5fbe49a1220d83",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc83.szs",
+    "sha256": "e5ae7fdc573177f30a0b51c3718d0aa32226677adb5fb9bc42f83dc01194991a",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc84.szs",
+    "sha256": "8b1aedecdb5ba8e852ef0f51c797b7edca6d1de6e86dd338838c946793d77e7c",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc85.szs",
+    "sha256": "a6cc176e6e3b995adb5e3e46470461825d17f87a2f4836b25ac0ff31627eec50",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc86.szs",
+    "sha256": "ccc897bdbbb0dc595d9302485e2f4a55d8a46884724a4892acdf62b6f6a7e0c9",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc87.szs",
+    "sha256": "3a66681a0618e18375019fbd4041ae6dfe7a2a5113a55be99541ae34ff905aac",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc88.szs",
+    "sha256": "b115268410da1043165e5b7a06ee38f8ea0a8f325fb8384479269b52734b4905",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc89.szs",
+    "sha256": "c5ed48f7e559e9abb7d390c047326c7489b542e53a19a2bfef7949e7fdc75bf1",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc9.szs",
+    "sha256": "608dc8313e7579e056b5cd9d810a7cefbfaad3d2ab5f18560a2a6fd57e381f09",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc90.szs",
+    "sha256": "d01a1792c5cff14dd41117c7545b6bfe8776559734cd96751d9958161186bef0",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc91.szs",
+    "sha256": "c1f3ad180ed6d001020d93969ae9268f3a2d69aa924c11fa7b68d22fb7ca9d03",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc92.szs",
+    "sha256": "6b702f4fa772ab4929867ec233f75f6710d99049bf1448925214f0336c795e92",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc93.szs",
+    "sha256": "e4f398c4a209ad400f47cc75069f6ba8902cd326dca116819b2e688ffb3f7406",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc94.szs",
+    "sha256": "c1c6c2ba43b79b07716b556dadbc068eed32dcfd1066c294bcdac6c2e9c368db",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc95.szs",
+    "sha256": "90305aa18457acc0340f8ee9a9afa7fc50a98b71f2947c07a0273606b39bf6f5",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc96.szs",
+    "sha256": "0e3151e2d20047660fcd827f400e5b0094cf63093c401a32bcdf3511abbd6713",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc97.szs",
+    "sha256": "2b79d0fa1fd89a438dae69fbfb790c7437983da751f8b8c1d4368436c2ac5bc2",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc98.szs",
+    "sha256": "19fd4072a133be56f55d135026494526ac88b347c65447582df961fb41346fd4",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/Courses/hc99.szs",
+    "sha256": "40815b84a36d474f83452ddd91282d9489e0c677b0fb2c337177ee5ee9db5824",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch.szs",
+    "sha256": "c50b6f43d18cc4340228921ce03eb5a9dff4ba4deb3866aebca80b6348160fe2",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_E.szs",
+    "sha256": "75118be157c8d5de811c5ed3db1b8a49419264104311735f33502a6971778014",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_F.szs",
+    "sha256": "6b58b25ddc547c01f095a26108eb32a1209e76e1ad5cb8408854c1a7feb5bfab",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_G.szs",
+    "sha256": "859d2ec1747deaf0ef941f90c4e1cf2519c4f4e4f3439962f52ff6ec91adf477",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_I.szs",
+    "sha256": "0f0587ad61250755e85a35c26143eb04e9e4172047441f0b6304475cd23968bc",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_J.szs",
+    "sha256": "75118be157c8d5de811c5ed3db1b8a49419264104311735f33502a6971778014",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_K.szs",
+    "sha256": "d1527602b0465a6b77205ab5878c27bddb7d2558a6bbc4f9ee7a367f346b1ea8",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_M.szs",
+    "sha256": "002b43e6ff70ded82bbeb8fe9520d86bd1fbdee42353e91cbda3f3c18dfefba9",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_Q.szs",
+    "sha256": "bea7e2dfb541435f3d831b75f1cefa7ac07c7b3318b5f66e09b95bbf48088d23",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_S.szs",
+    "sha256": "ffafa5dce4cbbfcbef3d66f0455644abe871e3042c75673b934ea37d1c945289",
+    "redistribution_permission": "not established by this audit"
+  },
+  {
+    "file": "hns/UI/Patch_U.szs",
+    "sha256": "75118be157c8d5de811c5ed3db1b8a49419264104311735f33502a6971778014",
+    "redistribution_permission": "not established by this audit"
+  }
+]

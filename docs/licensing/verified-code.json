@@ -1,0 +1,41 @@
+[
+  {
+    "file": "hns/hns/HideNSeekP.bin",
+    "sha256": "4e97b89c476398b66234b84b0315e6674b5ed880bd963556dc1324a4c4d17dcc",
+    "verification": "independent source rebuild, byte identical",
+    "build": "HNS_PRIVATE_WFC=1 HNS_CUPS=1"
+  },
+  {
+    "file": "hns/hns/HideNSeekE.bin",
+    "sha256": "ff952a89fa4906bb0197e1c3b7e9906f817cbdcaa1ba8e79ac0c40f07fff671c",
+    "verification": "independent source rebuild, byte identical",
+    "build": "HNS_PRIVATE_WFC=1"
+  },
+  {
+    "file": "hns/hns/HideNSeekJ.bin",
+    "sha256": "d53887e1861298d08523e7a817af9cffefebf8006b8f5cdfdc02e755487cf930",
+    "verification": "independent source rebuild, byte identical",
+    "build": "HNS_PRIVATE_WFC=1"
+  },
+  {
+    "file": "hns/hns/HideNSeekK.bin",
+    "sha256": "6f4d7eb3ccab91b6a4d481326049ebdce543ebdd64640ec68c5e89b20b480a27",
+    "verification": "independent source rebuild, byte identical",
+    "build": "HNS_PRIVATE_WFC=1"
+  },
+  {
+    "file": "hns/Loader.bin",
+    "sha256": "53d36826c0af3785ece73b00fdaeb14c9162836a3d3b28e53be3101d401e1206",
+    "verification": "independent source rebuild, byte identical"
+  },
+  {
+    "file": "build/hns/Code.pul",
+    "sha256": "b05ea44218e6d894c31433be3338fccc3e49f6374d0711b432bbb5f02960a24f",
+    "verification": "independent source rebuild, byte identical"
+  },
+  {
+    "file": "build/hns-wfc/payload/binary/payload.RMCPD00.bin",
+    "sha256": "07f8887a56f40f06931f9f89c6a91f0a72c9cd693eb2b7a87e4d68b55ace3598",
+    "verification": "independent source rebuild, byte identical"
+  }
+]
