@@ -11,6 +11,12 @@ namespace WheelWizard.Test.Features.CrashReporting;
 
 public class CrashReportUploaderTests
 {
+    [Fact]
+    public void HnsLauncher_DoesNotShipTheUpstreamUploader()
+    {
+        Assert.Null(typeof(CrashReport).Assembly.GetType("WheelWizard.CrashReporting.CrashReportUploader"));
+    }
+
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 21, 0, 0, TimeSpan.Zero);
 
     [Fact]

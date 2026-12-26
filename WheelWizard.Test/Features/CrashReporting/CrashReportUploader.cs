@@ -1,3 +1,6 @@
+// Legacy upstream protocol fixture. Never compile this uploader into HNS Plus.
+using WheelWizard.Shared;
+using static WheelWizard.Localization.TranslationFunctions;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;

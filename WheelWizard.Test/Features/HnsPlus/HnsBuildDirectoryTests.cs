@@ -64,9 +64,9 @@ public class HnsBuildDirectoryTests
         string older = CreateIncompleteBuild(root, "Build-20261225000000");
         CreateExecutable(root, "Build-20261226000000");
         string latest = CreateIncompleteBuild(root, "Build-20261227000000");
-        File.WriteAllText(Path.Combine(latest, "HNS-Plus", HnsState.SetupMarker), "5:ABC");
+        File.WriteAllText(Path.Combine(latest, "HNS-Plus", ".hns-verified-setup-v1"), "5:ABC");
         var wrong = CreateIncompleteBuild(root, "Build-20261228000000");
-        File.WriteAllText(Path.Combine(wrong, "HNS-Plus", HnsState.SetupMarker), "4:def");
+        File.WriteAllText(Path.Combine(wrong, "HNS-Plus", ".hns-verified-setup-v1"), "4:def");
         var legacy = CreateIncompleteBuild(root, "Build-20261229000000");
         File.WriteAllText(Path.Combine(legacy, "HNS-Plus", ".hns-launcher-build"), "5:abc");
         CreateIncompleteBuild(root, "Build-20261230000000");
