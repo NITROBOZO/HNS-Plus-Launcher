@@ -39,9 +39,16 @@ public class HomePageChristmasTests
             Substitute.For<IRetroRewindBackgroundInstall>()
         );
         var page = new HomePage(model, new RealRandomSystem(), calendar);
-        var window = new Window { Content = page };
+        var footer = page.FindControl<Border>("HnsCreditBar")!;
+        footer.IsVisible = true;
+        var window = new Window { Content = page, Width = 420, Height = 750 };
         window.Show();
         Assert.Null(page.FindControl<Button>("RewindInvite"));
+        var content = page.FindControl<Grid>("CompleteGrid")!;
+        Assert.True(content.ClipToBounds);
+        Assert.True(footer.Bounds.Height > 0);
+        Assert.True(content.Bounds.Bottom <= footer.Bounds.Top);
+        Assert.Contains("CLF78", page.FindControl<TextBlock>("HnsForkCredit")!.Text);
 
         Color TrailColor(string name) => ((ISolidColorBrush)page.FindControl<WheelTrail>(name)!.Background!).Color;
 

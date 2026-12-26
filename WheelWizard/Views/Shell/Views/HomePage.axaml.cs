@@ -30,7 +30,7 @@ public partial class HomePage : UserControl
         Model = model;
         RandomSystem = randomSystem;
         InitializeComponent();
-        HnsForkCredit.IsVisible = WheelWizard.HnsPlus.HnsState.IsHnsApp;
+        HnsCreditBar.IsVisible = WheelWizard.HnsPlus.HnsState.IsHnsApp;
         _trails = [HomeTrail1, HomeTrail2, HomeTrail3, HomeTrail4, HomeTrail5];
         RandomSystem.Random.Shared.Shuffle(_trails);
         DataContext = Model;

@@ -71,7 +71,7 @@
                 </Animation>
             </Style.Animations>
         </Style>
-        
+
         <Style Selector="shellControls|WheelTrail.ActivateTrailFromIdle">
             <Style.Animations>
                 <Animation Duration="0:0:0.6"
@@ -88,7 +88,7 @@
                 </Animation>
             </Style.Animations>
         </Style>
-        
+
         <Style Selector="shellControls|WheelTrail.EntranceTrail">
             <Style.Animations>
                 <Animation Duration="0:0:0.6" Delay="0:0:0.3"
@@ -106,109 +106,111 @@
             </Style.Animations>
         </Style>
 
-        
+
     </UserControl.Styles>
-    <Grid x:Name="CompleteGrid" IsEnabled="{Binding IsInteractable}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="{StaticResource TopRowSize}" />
-            <!-- This is the total height as the (Title + infoSection) - (padding) -->
-            <RowDefinition />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <TextBlock Grid.Row="2" x:Name="HnsForkCredit" Classes="BodyText"
-                   Text="HNS Plus is an unofficial fork of CLF78â€™s HideNSeek."
-                   TextAlignment="Center" TextWrapping="Wrap" Margin="8,8,8,10"
-                   Foreground="{StaticResource Neutral300}" IsVisible="False" />
-        <Border Grid.Row="0" Background="{StaticResource BackgroundLineColor}" Height="1" HorizontalAlignment="Stretch"
-                VerticalAlignment="Bottom" />
-        <TextBlock Grid.Row="0" Text="{loc:T page_title.home}" HorizontalAlignment="Left"
-                   VerticalAlignment="Bottom"
-                   Classes="PageTitleText" />
-        <Border Grid.Row="1" Background="{StaticResource BackgroundLineColor}" Height="1" HorizontalAlignment="Stretch"
-                VerticalAlignment="Bottom" />
+    <Grid RowDefinitions="*,Auto" IsEnabled="{Binding IsInteractable}">
+        <Grid x:Name="CompleteGrid" ClipToBounds="True">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="{StaticResource TopRowSize}" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="{StaticResource BackgroundLineColor}" Height="1" HorizontalAlignment="Stretch"
+                    VerticalAlignment="Bottom" />
+            <TextBlock Grid.Row="0" Text="{loc:T page_title.home}" HorizontalAlignment="Left"
+                       VerticalAlignment="Bottom"
+                       Classes="PageTitleText" />
+            <Border Grid.Row="1" Background="{StaticResource BackgroundLineColor}" Height="1" HorizontalAlignment="Stretch"
+                    VerticalAlignment="Bottom" />
 
 
 
-        <!-- These are invisible by default, they will be set to visible once the button is turned to green 
-            This way we don't have to take in account whether or not an animation can play, since if it plays but it is not allowed, it will be invisible anyways -->
-        <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top" x:Name="HomeTrail1"
-                               Width="137" Angle="45" Y="-60" X="-20" ExtendedHeight="1000" IsVisible="False"
-                               Background="{StaticResource Brand400}" Foreground="{StaticResource Brand700}" />
-        <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top" x:Name="HomeTrail2"
-                               Width="137" Angle="45" Y="-40" X="170" ExtendedHeight="1000" IsVisible="False"
-                               Background="{StaticResource Brand600}" Foreground="{StaticResource Brand800}" />
-        <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top" x:Name="HomeTrail3"
-                               Width="137" Angle="45" Y="165" X="175" ExtendedHeight="1000" IsVisible="False"
-                               Background="{StaticResource Brand200}" Foreground="{StaticResource Brand600}" />
+            <!-- These are invisible by default, they will be set to visible once the button is turned to green
+                This way we don't have to take in account whether or not an animation can play, since if it plays but it is not allowed, it will be invisible anyways -->
+            <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top" x:Name="HomeTrail1"
+                                   Width="137" Angle="45" Y="-60" X="-20" ExtendedHeight="1000" IsVisible="False"
+                                   Background="{StaticResource Brand400}" Foreground="{StaticResource Brand700}" />
+            <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top" x:Name="HomeTrail2"
+                                   Width="137" Angle="45" Y="-40" X="170" ExtendedHeight="1000" IsVisible="False"
+                                   Background="{StaticResource Brand600}" Foreground="{StaticResource Brand800}" />
+            <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top" x:Name="HomeTrail3"
+                                   Width="137" Angle="45" Y="165" X="175" ExtendedHeight="1000" IsVisible="False"
+                                   Background="{StaticResource Brand200}" Foreground="{StaticResource Brand600}" />
 
-        <Border Grid.Row="1" Height="630" Width="250" CornerRadius="125,125,0,0" VerticalAlignment="Bottom"
-                Background="{StaticResource FrameColor}" Margin="{StaticResource NegativeEdgeGap}">
-            <PathIcon HorizontalAlignment="Center" VerticalAlignment="Top"
-                      Data="{StaticResource WheelIcon}"
-                      x:Name="WheelIcon"
-                      Foreground="{StaticResource Neutral600}"
-                      Width="200" Height="200" Margin="0,25" />
-            <!-- 
-                Note that this icon should have the same margin on each side. Decide a padding/border, enter that number in the margin at tb.
-                Then, double this number, take the width of the parent container, and subtract the doubled margin. 
-                This will give you the width & height of the icon.
-            -->
-        </Border>
-
-        <shellControls:Snowfall x:Name="Snow" Grid.Row="0" Grid.RowSpan="2" Margin="{StaticResource NegativeEdgeGap}"
-                                IsVisible="False" />
-
-        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" Width="180" Margin="0,220">
-
-            <TextBlock HorizontalAlignment="Center" Classes="TitleText" x:Name="GameTitle" Text="{Binding GameTitle}" />
-            <!-- A little snow settled on the play button in December; its margins cancel out its own height -->
-            <Path x:Name="PlayButtonSnow" IsVisible="False" ZIndex="1" IsHitTestVisible="False" Fill="#F4F8FC"
-                  Height="13" Margin="0,15,0,-28"
-                  Data="M3,8 C3,3 8,1 16,2 C40,0 60,3 90,1 C120,0 145,3 164,2 C173,1 177,4 177,8 C177,12 171,12 168,9 C163,6 160,13 153,12 C146,11 148,7 140,7 C128,7 128,10 118,9 C108,8 104,6 92,7 C80,8 80,13 71,12 C63,11 64,7 54,7 C44,7 42,10 33,9 C26,8 25,7 19,8 C14,9 13,13 8,12 C5,12 3,11 3,8 Z" />
-            <components:ActionButton x:Name="PlayButton" IsLoading="{Binding IsLoading}"
-                               IsEnabled="{Binding CanExecuteMain}"
-                               Tone="{Binding ButtonTone}"
-                               Text="{Binding ButtonText}" PointerEntered="PlayButton_OnPointerEntered"
-                               PointerExited="PlayButton_OnPointerExit"
-                               IconData="{StaticResource Play}"
-                               Click="PlayButton_Click"
-                               Margin="0,20,0,0" />
-            <components:ActionButton Tone="Secondary" x:Name="DolphinButton"
-                               IsEnabled="{Binding CanLaunchDolphin}"
-                               IsVisible="{Binding IsDolphinVisible}"
-                               IconData="{StaticResource DolphinIcon}"
-                               Height="40"
-                               Click="DolphinButton_OnClick"
-                               Width="100" Margin="0,6,0,0" />
-            <!-- removed tooltip for dolphin startup button as this doesn't look so nice, and I think everyone knows it by the dolphin icon -->
-            <!-- ToolTip.Tip="{loc:T action.launch_dolphin}"
-                               ToolTip.Placement="Top"
-                               ToolTip.ShowDelay="50"  -->
-        </StackPanel>
-        
-        <!-- A setup that worked before but cannot play right now, e.g. its Dolphin folder is on an unplugged drive -->
-        <Grid Grid.Row="1" VerticalAlignment="Top" Margin="0,12,0,0" MinHeight="40"
-              IsVisible="{Binding IsRepairVisible}">
-            <Border Background="{StaticResource Warning600}" CornerRadius="9999" Effect="blur(150)" Opacity="0.1" />
-            <Border Background="{StaticResource Neutral700}" BorderBrush="{StaticResource Warning500}" BorderThickness="1"
-                    CornerRadius="{StaticResource GlobalCornerRadius}">
-                <Grid ColumnDefinitions="40,*,Auto">
-                    <PathIcon Data="{StaticResource WarningTip}" Foreground="{StaticResource Warning500}" Width="20" />
-                    <TextBlock Grid.Column="1" Margin="0,6,10,6" Classes="BodyText" TextWrapping="Wrap"
-                               VerticalAlignment="Center" Text="{Binding RepairMessage}"
-                               Foreground="{StaticResource Neutral200}" />
-                    <components:ActionButton Grid.Column="2" Variant="Link" Tone="Brand" Padding="0" MinHeight="0"
-                                             Margin="0,0,12,0" VerticalAlignment="Center"
-                                             Text="{loc:T onboarding.repair_action}" Click="RepairButton_OnClick" />
-                </Grid>
+            <Border Grid.Row="1" Height="630" Width="250" CornerRadius="125,125,0,0" VerticalAlignment="Bottom"
+                    Background="{StaticResource FrameColor}" Margin="{StaticResource NegativeEdgeGap}">
+                <PathIcon HorizontalAlignment="Center" VerticalAlignment="Top"
+                          Data="{StaticResource WheelIcon}"
+                          x:Name="WheelIcon"
+                          Foreground="{StaticResource Neutral600}"
+                          Width="200" Height="200" Margin="0,25" />
+                <!--
+                    Note that this icon should have the same margin on each side. Decide a padding/border, enter that number in the margin at tb.
+                    Then, double this number, take the width of the parent container, and subtract the doubled margin.
+                    This will give you the width & height of the icon.
+                -->
             </Border>
-        </Grid>
 
-        <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" x:Name="HomeTrail4"
-                               Width="137" Angle="-35" X="-160" ExtendedHeight="1000" IsVisible="False"
-                               Background="{StaticResource Brand400}" Foreground="{StaticResource Brand700}" />
-        <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" x:Name="HomeTrail5"
-                               Width="137" Angle="-35" X="40" Y="30" ExtendedHeight="1000" IsVisible="False"
-                               Background="{StaticResource Brand600}" Foreground="{StaticResource Brand800}" />
+            <shellControls:Snowfall x:Name="Snow" Grid.Row="0" Grid.RowSpan="2" Margin="{StaticResource NegativeEdgeGap}"
+                                    IsVisible="False" />
+
+            <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" Width="180" Margin="0,220">
+
+                <TextBlock HorizontalAlignment="Center" Classes="TitleText" x:Name="GameTitle" Text="{Binding GameTitle}" />
+                <!-- A little snow settled on the play button in December; its margins cancel out its own height -->
+                <Path x:Name="PlayButtonSnow" IsVisible="False" ZIndex="1" IsHitTestVisible="False" Fill="#F4F8FC"
+                      Height="13" Margin="0,15,0,-28"
+                      Data="M3,8 C3,3 8,1 16,2 C40,0 60,3 90,1 C120,0 145,3 164,2 C173,1 177,4 177,8 C177,12 171,12 168,9 C163,6 160,13 153,12 C146,11 148,7 140,7 C128,7 128,10 118,9 C108,8 104,6 92,7 C80,8 80,13 71,12 C63,11 64,7 54,7 C44,7 42,10 33,9 C26,8 25,7 19,8 C14,9 13,13 8,12 C5,12 3,11 3,8 Z" />
+                <components:ActionButton x:Name="PlayButton" IsLoading="{Binding IsLoading}"
+                                   IsEnabled="{Binding CanExecuteMain}"
+                                   Tone="{Binding ButtonTone}"
+                                   Text="{Binding ButtonText}" PointerEntered="PlayButton_OnPointerEntered"
+                                   PointerExited="PlayButton_OnPointerExit"
+                                   IconData="{StaticResource Play}"
+                                   Click="PlayButton_Click"
+                                   Margin="0,20,0,0" />
+                <components:ActionButton Tone="Secondary" x:Name="DolphinButton"
+                                   IsEnabled="{Binding CanLaunchDolphin}"
+                                   IsVisible="{Binding IsDolphinVisible}"
+                                   IconData="{StaticResource DolphinIcon}"
+                                   Height="40"
+                                   Click="DolphinButton_OnClick"
+                                   Width="100" Margin="0,6,0,0" />
+                <!-- removed tooltip for dolphin startup button as this doesn't look so nice, and I think everyone knows it by the dolphin icon -->
+                <!-- ToolTip.Tip="{loc:T action.launch_dolphin}"
+                                   ToolTip.Placement="Top"
+                                   ToolTip.ShowDelay="50"  -->
+            </StackPanel>
+
+            <!-- A setup that worked before but cannot play right now, e.g. its Dolphin folder is on an unplugged drive -->
+            <Grid Grid.Row="1" VerticalAlignment="Top" Margin="0,12,0,0" MinHeight="40"
+                  IsVisible="{Binding IsRepairVisible}">
+                <Border Background="{StaticResource Warning600}" CornerRadius="9999" Effect="blur(150)" Opacity="0.1" />
+                <Border Background="{StaticResource Neutral700}" BorderBrush="{StaticResource Warning500}" BorderThickness="1"
+                        CornerRadius="{StaticResource GlobalCornerRadius}">
+                    <Grid ColumnDefinitions="40,*,Auto">
+                        <PathIcon Data="{StaticResource WarningTip}" Foreground="{StaticResource Warning500}" Width="20" />
+                        <TextBlock Grid.Column="1" Margin="0,6,10,6" Classes="BodyText" TextWrapping="Wrap"
+                                   VerticalAlignment="Center" Text="{Binding RepairMessage}"
+                                   Foreground="{StaticResource Neutral200}" />
+                        <components:ActionButton Grid.Column="2" Variant="Link" Tone="Brand" Padding="0" MinHeight="0"
+                                                 Margin="0,0,12,0" VerticalAlignment="Center"
+                                                 Text="{loc:T onboarding.repair_action}" Click="RepairButton_OnClick" />
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" x:Name="HomeTrail4"
+                                   Width="137" Angle="-35" X="-160" ExtendedHeight="1000" IsVisible="False"
+                                   Background="{StaticResource Brand400}" Foreground="{StaticResource Brand700}" />
+            <shellControls:WheelTrail Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" x:Name="HomeTrail5"
+                                   Width="137" Angle="-35" X="40" Y="30" ExtendedHeight="1000" IsVisible="False"
+                                   Background="{StaticResource Brand600}" Foreground="{StaticResource Brand800}" />
+        </Grid>
+        <Border Grid.Row="1" x:Name="HnsCreditBar" IsVisible="False"
+                Background="{StaticResource BackgroundColor}" Padding="8,8,8,10">
+            <TextBlock x:Name="HnsForkCredit" Classes="BodyText"
+                       Text="HNS Plus is an unofficial fork of CLF78’s HideNSeek."
+                       TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Neutral300}" />
+        </Border>
     </Grid>
 </UserControl>
