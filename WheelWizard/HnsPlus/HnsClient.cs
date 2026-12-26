@@ -358,7 +358,15 @@ public sealed class HnsLauncherPage : UserControl
                 Margin = new Thickness(0, 2, 0, 0),
             }
         );
-        home.Children.Add(new TextBlock { Text = "BOZO WFC • Private multiplayer • Mod version 208", Opacity = .7 });
+        home.Children.Add(
+            new TextBlock
+            {
+                Text = "Unofficial fork of CLF78’s HideNSeek",
+                FontWeight = FontWeight.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+            }
+        );
+        home.Children.Add(new TextBlock { Text = "BOZO WFC • Private multiplayer", Opacity = .7 });
         home.Children.Add(
             new TextBlock
             {

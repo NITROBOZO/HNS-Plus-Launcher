@@ -14,7 +14,7 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
         <!-- Program details -->
-        <Version>1.2.14</Version>
+        <Version>1.2.15</Version>
         <AssemblyTitle>HNS Plus Launcher</AssemblyTitle>
         <Product>HNS Plus</Product>
         <Description>HNS Plus launcher</Description>

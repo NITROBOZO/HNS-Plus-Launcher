@@ -1,6 +1,8 @@
 # HNS Plus Launcher
 
-[Download HNS Plus Launcher 1.2.14 for Windows x64](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/HNS-Plus-Launcher-1.2.14.zip) · [Release manifest](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/release.json) · [Source for 1.2.14](https://github.com/NITROBOZO/HNS-Plus-Launcher/tree/hns-1.2.14)
+**HNS Plus is an unofficial fork of [CLF78’s HideNSeek](https://github.com/CLF78/HideNSeek).** CLF78 created the original Mario Kart Wii mod. HNS Plus is maintained independently.
+
+[Download HNS Plus Launcher 1.2.15 for Windows x64](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/HNS-Plus-Launcher-1.2.15.zip) · [Release manifest](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/release.json) · [Source for 1.2.15](https://github.com/NITROBOZO/HNS-Plus-Launcher/tree/hns-1.2.15)
 
 HNS Plus Launcher is an independent fork of [Wheel Wizard](https://github.com/TeamWheelWizard/WheelWizard) by Patchzy, WantToBeeMe and contributors. It manages Hide and Seek Plus for Dolphin and WiiCompiled, with launcher and game updates from GitHub Releases and multiplayer through BOZO WFC.
 
