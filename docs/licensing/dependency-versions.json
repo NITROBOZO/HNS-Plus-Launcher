@@ -1,0 +1,21 @@
+{
+  "SDL": "3.4.10",
+  "Dawn": "v20260807.225922",
+  "Dawn source": "1155e0ed531126f33a1279afa029349651ca1c93",
+  "DXC source": "13730886e6a9019e4e0823746470f3ab75341d6b",
+  "Abseil": "20240722.0",
+  "fmt": "12.1.0",
+  "FreeType": "2.14.3",
+  "ImGui": "1.91.9b-docking",
+  "libpng": "1.6.58",
+  "libusb": "1.0.30",
+  "Tracy": "0.14.1",
+  "xxHash": "0.8.4",
+  "zlib-ng": "2.3.3 (zlib compatibility mode)",
+  "Zstandard": "1.5.7",
+  "SQLite": "3.51.3",
+  "C++/WinRT": "3.0.260818.1",
+  ".NET runtime": "8.0.34",
+  "Tomlyn": "2.10.1 (BSD-2-Clause)",
+  "YamlDotNet": "18.1.2 (MIT)"
+}

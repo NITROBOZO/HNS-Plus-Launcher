@@ -1,0 +1,7 @@
+{
+  "SourceBundle": {
+    "Url": "https://github.com/NITROBOZO/HNS-Plus/releases/download/hns-208.1/HNS-Plus-Tool-Sources-Build3.zip",
+    "Sha256": "f91c756ecb648ca368fc1f890993550c792b5ef341cc7a307e5607db201447fe"
+  },
+  "HnsSource": "https://github.com/NITROBOZO/HNS-Plus/releases/download/hns-208.1/HNS-Plus-Source-208.1.zip"
+}

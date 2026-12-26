@@ -1,0 +1,26 @@
+{
+  "cygwin1.dll": {
+    "sha256": "e1be941fa207e2d335800ca3529860aad083117e5195e355bcbb762c7115ffaf",
+    "embedded_version_evidence": "cygwin-3.1.7/cygwin-3.1.7-1.x86_64/src/newlib-cygwin/winsup/cygwin/cygheap.cc"
+  },
+  "cyggcc_s-seh-1.dll": {
+    "sha256": "0ba5c8ec1c932ba65b85e1db3bdc5e569a46ab40efb650f9604c029a83448f23",
+    "embedded_version_evidence": "GCC: (GNU) 7.4.0"
+  },
+  "cygstdc++-6.dll": {
+    "sha256": "ff743cc37143d2accb950fea07fbf8cdf2eb7c3b370b341864fcf531b64ee605",
+    "embedded_version_evidence": "gcc-10.2.0/libstdc++-v3/src/c++11/debug.cc"
+  },
+  "cygcrypto-1.1.dll": {
+    "sha256": "66eed05cb0232638aaec76ca2e5f887751e8cf6612227b75cd3ffc0db52f41b5",
+    "embedded_version_evidence": "OpenSSL 1.1.1f  31 Mar 2020"
+  },
+  "cygncursesw-10.dll": {
+    "sha256": "bc81343b4b7796df40ffafcccc05c9ff3e7043c47953ff510c19300b73d9b674",
+    "embedded_version_evidence": "ncurses 6.1.20190727"
+  },
+  "cygz.dll": {
+    "sha256": "773be6082e7f0b89701dba810457f3af4252889b5559037b5e468922c5bde5d0",
+    "embedded_version_evidence": "1.2.11"
+  }
+}

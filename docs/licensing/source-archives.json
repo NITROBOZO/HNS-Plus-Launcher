@@ -1,0 +1,130 @@
+[
+  {
+    "component": "cygwin-3.1.7-1",
+    "file": "cygwin-3.1.7-1-src.tar.xz",
+    "url": "https://gcc.gnu.org/pub/cygwin-archive/20221123/x86/release/cygwin/cygwin-3.1.7-1-src.tar.xz",
+    "coverage": "Cygwin versioned source package with upstream source, distro patches and cygport build recipe; source applies to both architectures",
+    "sha256": "214099e6bee974b02bada6f0e21c6cae2a85f187bb5673c1b5de6391844d8910",
+    "size": 13687956
+  },
+  {
+    "component": "gcc-7.4.0-1",
+    "file": "gcc-7.4.0-1-src.tar.xz",
+    "url": "https://gcc.gnu.org/pub/cygwin-archive/20221123/x86/release/gcc/gcc-7.4.0-1-src.tar.xz",
+    "coverage": "Cygwin versioned source package with upstream source, distro patches and cygport build recipe; source applies to both architectures",
+    "sha256": "18497396557b0e92681d64fb6c5d3d7b5c4a09142fe1dc7b1f09db59675852a3",
+    "size": 62627308
+  },
+  {
+    "component": "gcc-10.2.0-1",
+    "file": "gcc-10.2.0-1-src.tar.xz",
+    "url": "https://gcc.gnu.org/pub/cygwin-archive/20221123/x86/release/gcc/gcc-10.2.0-1-src.tar.xz",
+    "coverage": "Cygwin versioned source package with upstream source, distro patches and cygport build recipe; source applies to both architectures",
+    "sha256": "e10101380bcec3218e9860376e0eefe59f410d36ecceb14f6d95ef4282e59159",
+    "size": 75022536
+  },
+  {
+    "component": "ncurses-6.1-1.20190727",
+    "file": "ncurses-6.1-1.20190727-src.tar.xz",
+    "url": "https://gcc.gnu.org/pub/cygwin-archive/20221123/x86/release/ncurses/ncurses-6.1-1.20190727-src.tar.xz",
+    "coverage": "Cygwin versioned source package with upstream source, distro patches and cygport build recipe; source applies to both architectures",
+    "sha256": "fb76c1fc6653cf6b573c9244356e5f3ec6b3a3992247e01cc915146abb36c875",
+    "size": 3599480
+  },
+  {
+    "component": "openssl-1.1.1f-1",
+    "file": "openssl-1.1.1f-1-src.tar.xz",
+    "url": "https://gcc.gnu.org/pub/cygwin-archive/20221123/x86/release/openssl/openssl-1.1.1f-1-src.tar.xz",
+    "coverage": "Cygwin versioned source package with upstream source, distro patches and cygport build recipe; source applies to both architectures",
+    "sha256": "4e23559b9f56545575912a0e19b64f7e627190cf5bb8ad0c84772d6dc1435289",
+    "size": 7145932
+  },
+  {
+    "component": "zlib-1.2.11-1",
+    "file": "zlib-1.2.11-1-src.tar.xz",
+    "url": "https://gcc.gnu.org/pub/cygwin-archive/20221123/x86/release/zlib/zlib-1.2.11-1-src.tar.xz",
+    "coverage": "Cygwin versioned source package with upstream source, distro patches and cygport build recipe; source applies to both architectures",
+    "sha256": "243ac99830d3c1720042a278bb851b057ffea4cf4703558b5f249cf1c43f293d",
+    "size": 609156
+  },
+  {
+    "component": "wit-3.05a-r8638",
+    "file": "wiimms-iso-tools.source-3.05a.txz",
+    "url": "https://download.wiimm.de/source/wiimms-iso-tools/wiimms-iso-tools.source-3.05a.txz",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "e5a8a488f26465ff4ec03f10990ee28e104eb4542990812bbdbea03af12ed8bd",
+    "size": 1279228
+  },
+  {
+    "component": "make-4.4.1",
+    "file": "make-4.4.1.tar.gz",
+    "url": "https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3",
+    "size": 2348200
+  },
+  {
+    "component": "llvm-mingw-20260616",
+    "file": "llvm-mingw-buildscripts.tar.gz",
+    "url": "https://api.github.com/repos/mstorsjo/llvm-mingw/tarball/20260616",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "78c245c25129d671ddcf9af19f2b7015108c1c26f1ab6d37b2a75bb3a2f5d49b",
+    "size": 70847
+  },
+  {
+    "component": "mingw-w64-c28e9555",
+    "file": "mingw-w64-c28e9555bb8800c53449f42a465ad9a5676fce88.tar.gz",
+    "url": "https://api.github.com/repos/mingw-w64/mingw-w64/tarball/c28e9555bb8800c53449f42a465ad9a5676fce88",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "cbd60742ce63f26664883a164a800e3b18a9b8de63df0840b126fd863ed10aaf",
+    "size": 15755777
+  },
+  {
+    "component": "cmake-4.3.3",
+    "file": "cmake-4.3.3.tar.gz",
+    "url": "https://github.com/Kitware/CMake/releases/download/v4.3.3/cmake-4.3.3.tar.gz",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "cba4bb7a44edf2877bb6f059932896383babe435b3a8c3b5df48b4aa41c9bb85",
+    "size": 12971567
+  },
+  {
+    "component": "ninja-1.13.2",
+    "file": "ninja-1.13.2.tar.gz",
+    "url": "https://api.github.com/repos/ninja-build/ninja/tarball/v1.13.2",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "0d5c9cf4822dd4f346d049e10f5a530c14b0a864b6d0680cb2a843491f03b4ea",
+    "size": 292407
+  },
+  {
+    "component": "dawn-v20260807.225922",
+    "file": "dawn-1155e0ed531126f33a1279afa029349651ca1c93.tar.gz",
+    "url": "https://api.github.com/repos/encounter/dawn/tarball/1155e0ed531126f33a1279afa029349651ca1c93",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "1ad6ddba95086f2654a81c61f50d42f451958fb04db9bae4be57db0048099471",
+    "size": 28866265
+  },
+  {
+    "component": "DirectXShaderCompiler-13730886",
+    "file": "dxc-13730886.tar.gz",
+    "url": "https://api.github.com/repos/microsoft/DirectXShaderCompiler/tarball/13730886",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "6501c7a769f1504069acc2881993ae22f39a6820d1782c12e0bb572b3206651a",
+    "size": 25021216
+  },
+  {
+    "component": "Tomlyn-2.10.1",
+    "file": "Tomlyn-6cc82dd23a2c0aefb858f92a51c1b184e2812103.tar.gz",
+    "url": "https://api.github.com/repos/xoofx/Tomlyn/tarball/6cc82dd23a2c0aefb858f92a51c1b184e2812103",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "fc31b4ac7535d3636a770b020aec3f5a466e2c8a3c9a763b7f49ded066775419",
+    "size": 1039640
+  },
+  {
+    "component": "YamlDotNet-18.1.2",
+    "file": "YamlDotNet-96e95091cd4f554fe0e6b5adfdd78032aed87272.tar.gz",
+    "url": "https://api.github.com/repos/aaubry/YamlDotNet/tarball/96e95091cd4f554fe0e6b5adfdd78032aed87272",
+    "coverage": "Pinned upstream source including licenses and build scripts",
+    "sha256": "70dc858e256b28a4994005fb1debcf65467c17a194ae0734249f530a8ccb31d3",
+    "size": 362295
+  }
+]

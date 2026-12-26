@@ -42,4 +42,4 @@ Distributed under [GNU GPL v3](LICENSE). See the [original Wheel Wizard README](
 
 ## Release source and licensing audit
 
-See the [source verification and licensing audit](docs/licensing/LICENSE-AUDIT.md). The [HNS Plus 208.1 release](https://github.com/NITROBOZO/HNS-Plus/releases/tag/hns-208.1) includes the matching supplemental source archive and binary hashes. Asset redistribution permissions and complete corresponding source coverage for every bundled third-party tool remain unresolved.
+See the [source verification and licensing audit](docs/licensing/LICENSE-AUDIT.md). The [HNS Plus 208.1 release](https://github.com/NITROBOZO/HNS-Plus/releases/tag/hns-208.1) includes the matching supplemental source archive and binary hashes. The [tool source supplement](docs/licensing/TOOL-SOURCE-REMEDIATION.md) supplies the missing third-party sources and notices. Asset permissions remain separately recorded in the audit.

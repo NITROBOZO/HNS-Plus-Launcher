@@ -1,0 +1,117 @@
+{
+  "llvm-mingw-20260616": {
+    "license": "Apache-2.0 WITH LLVM-exception, MinGW licenses, GPL-3.0-or-later for gendef/Make, LGPL for some widl code",
+    "source": [
+      "sources/llvm-mingw-buildscripts.tar.gz",
+      "sources/mingw-w64-c28e9555bb8800c53449f42a465ad9a5676fce88.tar.gz",
+      "sources/make-4.4.1.tar.gz"
+    ],
+    "other_source_urls": [
+      "https://github.com/llvm/llvm-project/tree/llvmorg-22.1.8",
+      "https://github.com/lldb-tools/lldb-mi/tree/f1fea743bf06a99b6e7f74085bd8c8db47999df5",
+      "https://github.com/msys2-contrib/cpython-mingw/tree/c1f383430eced1100bdcf38300ccd1d48d41485b",
+      "https://github.com/libffi/libffi/tree/v3.4.7"
+    ],
+    "notice": "notices/portable-tools/llvm-mingw/"
+  },
+  "cmake-4.3.3": {
+    "license": "BSD-3-Clause and embedded dependency licenses",
+    "source": [
+      "sources/cmake-4.3.3.tar.gz"
+    ],
+    "notice": "notices/portable-tools/CMake/"
+  },
+  "ninja-1.13.2": {
+    "license": "Apache-2.0",
+    "source": [
+      "sources/ninja-1.13.2.tar.gz"
+    ],
+    "notice": "notices/source-notices/ninja-1.13.2.tar.gz/"
+  },
+  "dawn-v20260807.225922": {
+    "license": "BSD-3-Clause for Dawn, NCSA and other notices for DXC, Microsoft terms for proprietary DXIL",
+    "source": [
+      "sources/dawn-1155e0ed531126f33a1279afa029349651ca1c93.tar.gz",
+      "sources/dxc-13730886.tar.gz"
+    ],
+    "notice": "notices/source-notices/dawn-1155e0ed531126f33a1279afa029349651ca1c93.tar.gz/ and notices/microsoft-directx/"
+  },
+  "wit-3.05a-r8638": {
+    "license": "GPL-2.0-or-later, preserve embedded dependency notices",
+    "source": [
+      "sources/wiimms-iso-tools.source-3.05a.txz"
+    ],
+    "notice": "notices/source-notices/wiimms-iso-tools.source-3.05a.txz/"
+  },
+  "hns-translator-source": {
+    "license": "GPL-3.0",
+    "source_url": "https://github.com/NITROBOZO/HNS-Plus/releases/download/hns-208.1/HNS-Plus-Source-208.1.zip",
+    "notice": "windows-source/LICENSE in the HNS source archive"
+  },
+  "microsoft.netcore.app.runtime.win-x64/8.0.34": {
+    "license": "MIT and accompanying THIRD-PARTY-NOTICES",
+    "source_url": "https://github.com/dotnet/runtime/tree/b455eab3a099cbec2bbd8e5b1b4703177c325284",
+    "notice": "notices/dotnet-8.0.34/"
+  },
+  "tomlyn/2.10.1": {
+    "license": "BSD-2-Clause",
+    "source": [
+      "sources/Tomlyn-6cc82dd23a2c0aefb858f92a51c1b184e2812103.tar.gz"
+    ],
+    "notice": "notices/source-notices/Tomlyn-6cc82dd23a2c0aefb858f92a51c1b184e2812103.tar.gz/"
+  },
+  "yamldotnet/18.1.2": {
+    "license": "MIT",
+    "source": [
+      "sources/YamlDotNet-96e95091cd4f554fe0e6b5adfdd78032aed87272.tar.gz"
+    ],
+    "notice": "notices/source-notices/YamlDotNet-96e95091cd4f554fe0e6b5adfdd78032aed87272.tar.gz/"
+  },
+  "imgui-1.91.9b-docking": {
+    "license": "Zlib GLFW licenses for unused example GLFW import archives, MIT for ImGui",
+    "source_url": "https://github.com/glfw/glfw/tree/3.2",
+    "notice": "notices/glfw/glfw3.h; ImGui license included under notices/dependencies/imgui/"
+  },
+  "cygwin-3.1.7-1": {
+    "license": "LGPL-3.0-or-later and Cygwin linking exception, preserve all included notices",
+    "source": [
+      "sources/cygwin-3.1.7-1-src.tar.xz"
+    ],
+    "notice": "Licenses are in upstream source tarball inside the supplied Cygwin source package"
+  },
+  "gcc-7.4.0-1": {
+    "license": "GPL-3.0-or-later WITH GCC-exception-3.1 for runtime",
+    "source": [
+      "sources/gcc-7.4.0-1-src.tar.xz"
+    ],
+    "notice": "Licenses are in upstream source tarball inside the supplied Cygwin source package"
+  },
+  "gcc-10.2.0-1": {
+    "license": "GPL-3.0-or-later WITH GCC-exception-3.1 for runtime",
+    "source": [
+      "sources/gcc-10.2.0-1-src.tar.xz"
+    ],
+    "notice": "Licenses are in upstream source tarball inside the supplied Cygwin source package"
+  },
+  "openssl-1.1.1f-1": {
+    "license": "OpenSSL and SSLeay",
+    "source": [
+      "sources/openssl-1.1.1f-1-src.tar.xz"
+    ],
+    "notice": "Licenses are in upstream source tarball inside the supplied Cygwin source package"
+  },
+  "zlib-1.2.11-1": {
+    "license": "Zlib",
+    "source": [
+      "sources/zlib-1.2.11-1-src.tar.xz"
+    ],
+    "notice": "Licenses are in upstream source tarball inside the supplied Cygwin source package"
+  },
+  "ncurses-6.1-1.20190727": {
+    "license": "X11-style, preserve the included ncurses notices",
+    "source": [
+      "sources/ncurses-6.1-1.20190727-src.tar.xz"
+    ],
+    "notice": "Licenses are in upstream source tarball inside the supplied Cygwin source package"
+  }
+}
