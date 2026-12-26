@@ -113,7 +113,12 @@
             <RowDefinition Height="{StaticResource TopRowSize}" />
             <!-- This is the total height as the (Title + infoSection) - (padding) -->
             <RowDefinition />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <TextBlock Grid.Row="2" x:Name="HnsForkCredit" Classes="BodyText"
+                   Text="HNS Plus is an unofficial fork of CLF78’s HideNSeek."
+                   TextAlignment="Center" TextWrapping="Wrap" Margin="8,8,8,10"
+                   Foreground="{StaticResource Neutral300}" IsVisible="False" />
         <Border Grid.Row="0" Background="{StaticResource BackgroundLineColor}" Height="1" HorizontalAlignment="Stretch"
                 VerticalAlignment="Bottom" />
         <TextBlock Grid.Row="0" Text="{loc:T page_title.home}" HorizontalAlignment="Left"

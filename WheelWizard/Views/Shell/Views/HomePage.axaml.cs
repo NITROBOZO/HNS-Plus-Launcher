@@ -55,6 +55,7 @@ public partial class HomePage : UserControl
         Settings = settings;
         Navigation = navigation;
         InitializeComponent();
+        HnsForkCredit.IsVisible = WheelWizard.HnsPlus.HnsState.IsHnsApp;
         UpdateRewindInvite();
         RewindInviteWheel.Classes.Set("Spinning", Model.AnimationsEnabled);
         RewindInviteText.Text = t("rewind.home_banner", new { year = Rewind.Year });
