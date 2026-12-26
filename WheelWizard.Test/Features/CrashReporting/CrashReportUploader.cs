@@ -1,6 +1,4 @@
 // Legacy upstream protocol fixture. Never compile this uploader into HNS Plus.
-using WheelWizard.Shared;
-using static WheelWizard.Localization.TranslationFunctions;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
@@ -11,7 +9,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using WheelWizard.Branding;
+using WheelWizard.Shared;
 using WheelWizard.Shared.Platform;
+using static WheelWizard.Localization.TranslationFunctions;
 
 namespace WheelWizard.CrashReporting;
 

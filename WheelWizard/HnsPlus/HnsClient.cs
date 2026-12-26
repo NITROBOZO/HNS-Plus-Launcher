@@ -182,8 +182,14 @@ public static class HnsState
             string marker = Path.Combine(path, "HNS-Plus", SetupMarker);
             return File.Exists(marker) && File.ReadAllText(marker).Equals(identity, StringComparison.OrdinalIgnoreCase);
         }
-        catch (IOException) { return false; }
-        catch (UnauthorizedAccessException) { return false; }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public static async Task<HnsRelease> Feed(CancellationToken cancellationToken = default)
