@@ -8,27 +8,27 @@ public static class LooseBrsarPatchFileName
     {
         normalizedFileName = string.Empty;
 
-        if (string.IsNullOrWhiteSpace(fileName) || fileName[0] != '[')
+        if (string.IsNullOrWhiteSpace(fileName))
             return false;
 
-        var closeBracketIndex = fileName.IndexOf(']');
-        if (closeBracketIndex <= 1)
+        var extension = NativePath.GetExtension(fileName).ToLowerInvariant();
+        if (extension is not (".brwsd" or ".brbnk" or ".brseq"))
             return false;
 
-        var idText = fileName[1..closeBracketIndex];
-        if (!idText.All(char.IsDigit) || !int.TryParse(idText, out var fileId))
+        var stem = fileName.AsSpan(0, fileName.Length - extension.Length);
+        bool bracket = !stem.IsEmpty && stem[0] == '[';
+        if (bracket)
+            stem = stem[1..];
+        int n = 0;
+        while (n < stem.Length && char.IsAsciiDigit(stem[n]))
+            n++;
+        if (n == 0 || !int.TryParse(stem[..n], out int fileId))
+            return false;
+        if (bracket ? n == stem.Length || stem[n] != ']'
+            : n < stem.Length && !char.IsWhiteSpace(stem[n]) && stem[n] is not ('_' or '-' or '.'))
             return false;
 
-        var extension = NativePath.GetExtension(fileName);
-        if (
-            !extension.Equals(".brwsd", StringComparison.OrdinalIgnoreCase)
-            && !extension.Equals(".brbnk", StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            return false;
-        }
-
-        normalizedFileName = $"{fileId}{extension.ToLowerInvariant()}";
+        normalizedFileName = $"{fileId}{extension}";
         return true;
     }
 }

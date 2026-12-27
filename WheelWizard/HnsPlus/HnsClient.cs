@@ -1049,9 +1049,9 @@ public sealed class HnsLauncherPage : UserControl
             }
 
             string stage = dir;
-            async Task<string> Build(string directory)
+            async Task<string> Build(string directory, bool reuseTranslation = false)
             {
-                string installer = Path.Combine(directory, "HNS-Plus", "Install.ps1");
+                string installer = Path.Combine(directory, "HNS-Plus", reuseTranslation ? "Install.cached.ps1" : "Install.ps1");
                 if (!File.Exists(installer))
                     throw new IOException("Invalid HNS Plus setup.");
                 string compileLog = Path.Combine(Path.GetDirectoryName(installer)!, "compile.log");
@@ -1087,7 +1087,7 @@ public sealed class HnsLauncherPage : UserControl
                     if (live != null)
                     {
                         Report("Preparing incremental update", "Checking the compiler and reusing unchanged Ninja objects.", 35);
-                        update = await Task.Run(() => HnsIncrementalBuild.Prepare(live, stage, cancellation.Token));
+                        update = await Task.Run(() => HnsIncrementalBuild.Prepare(live, stage, cancellation.Token, release.Setup.Sha256));
                         Idle();
                         update?.Activate();
                     }
@@ -1110,7 +1110,9 @@ public sealed class HnsLauncherPage : UserControl
             {
                 if (!hasBuildCache && update == null)
                     File.WriteAllText(buildMarker, currentBuildIdentity);
-                exe = await Build(update?.DirectoryPath ?? stage);
+                if (update?.ReusesTranslation == true)
+                    Report("Reusing base translation", "Verified the base game. Translating only the updated mod.", 35);
+                exe = await Build(update?.DirectoryPath ?? stage, update?.ReusesTranslation == true);
             }
             catch (IOException) when (update != null && !cancellation.IsCancellationRequested)
             {

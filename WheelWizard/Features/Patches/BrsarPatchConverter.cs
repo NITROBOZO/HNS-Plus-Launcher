@@ -537,6 +537,39 @@ public static class BrsarPatchConverter
 
     // Keep group and file IDs stable. Rebuild only affected groups so larger
     // replacements cannot overwrite their neighbours or the original disc.
+    // Standalone exports can include editor labels between the file and its wave bank.
+    internal static byte[]? ReadPatchWave(byte[] bytes, int size, int id)
+    {
+        int Next(int end)
+        {
+            if (end >= bytes.Length || bytes[end] != 0)
+                return end;
+            int aligned = (int)Math.Min(bytes.Length, (end + 31L) & ~31L);
+            return bytes.AsSpan(end, aligned - end).IndexOfAnyExcept((byte)0) < 0 ? aligned : end;
+        }
+
+        int offset = Next(size);
+        int BlockLength()
+        {
+            if (bytes.Length - offset < 8)
+                throw new InvalidDataException($"Truncated sound labels for {id}.");
+            int length = BigEndianBinary.BufferToInt32(bytes, offset + 4);
+            if (length < 8 || length > bytes.Length - offset)
+                throw new InvalidDataException($"Invalid sound labels for {id}.");
+            return length;
+        }
+        if (bytes.AsSpan(offset).StartsWith("LABL"u8))
+            offset = Next(offset + BlockLength());
+        if (offset == bytes.Length)
+            return null;
+        if (!bytes.AsSpan(offset).StartsWith("RWAR"u8) || bytes.Length - offset < 16)
+            throw new InvalidDataException($"Invalid wave archive for {id}.");
+        int waveSize = BigEndianBinary.BufferToInt32(bytes, offset + 8);
+        if (waveSize < 16 || waveSize > bytes.Length - offset || Next(offset + waveSize) != bytes.Length)
+            throw new InvalidDataException($"Invalid wave archive size for {id}.");
+        return bytes[offset..(offset + waveSize)];
+    }
+
     public static byte[] ApplyFiles(byte[] source, Dictionary<int, byte[]> replacements)
     {
         if (!source.AsSpan().StartsWith("RSAR"u8))
@@ -557,10 +590,7 @@ public static class BrsarPatchConverter
             int size = BigEndianBinary.BufferToInt32(b, 8);
             if (size < 16 || size > b.Length)
                 throw new InvalidDataException($"Invalid sound length for {id}.");
-            int offset = (size + 31) & ~31;
-            byte[]? wave = offset < b.Length ? b[offset..] : null;
-            if (wave != null && !wave.AsSpan().StartsWith("RWAR"u8))
-                throw new InvalidDataException($"Invalid wave archive for {id}.");
+            byte[]? wave = ReadPatchWave(b, size, id);
             parts[id] = (b[..size], wave);
             Write(entries[id], size);
             if (wave != null)

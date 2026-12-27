@@ -19,6 +19,7 @@ internal sealed class HnsIncrementalBuild : IDisposable
         backup = live + ".pending";
     }
 
+    internal bool ReusesTranslation { get; private init; }
     internal string DirectoryPath => Path.GetDirectoryName(live)!;
 
     internal static string? Candidate(string root, string? exe, int installed, int target)
@@ -68,7 +69,7 @@ internal sealed class HnsIncrementalBuild : IDisposable
         return SHA256.HashData(left).AsSpan().SequenceEqual(SHA256.HashData(right));
     }
 
-    internal static HnsIncrementalBuild? Prepare(string live, string stageDirectory, CancellationToken token)
+    internal static HnsIncrementalBuild? Prepare(string live, string stageDirectory, CancellationToken token, string? setupHash = null)
     {
         string staged = Path.Combine(stageDirectory, "HNS-Plus");
         foreach (
@@ -109,7 +110,10 @@ internal sealed class HnsIncrementalBuild : IDisposable
         if (Directory.Exists(custom))
             CopyTree(custom, Path.Combine(staged, "build-win/hns/My Stuff"), token);
         token.ThrowIfCancellationRequested();
-        return new HnsIncrementalBuild(live, staged);
+        return new HnsIncrementalBuild(live, staged)
+        {
+            ReusesTranslation = HnsIncrementalTranslation.Prepare(live, staged, setupHash, token),
+        };
     }
 
     private static void CopyTree(string from, string to, CancellationToken token, bool output = false)

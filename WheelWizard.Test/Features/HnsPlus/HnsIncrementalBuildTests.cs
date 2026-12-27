@@ -121,5 +121,67 @@ public sealed class HnsIncrementalBuildTests : IDisposable
         Assert.Equal("original", File.ReadAllText(Exe));
     }
 
+    [Theory]
+    [InlineData("valid")]
+    [InlineData("missing")]
+    [InlineData("corrupt")]
+    [InlineData("changedHooks")]
+    [InlineData("changedScript")]
+    [InlineData("badManifest")]
+    [InlineData("unsupported")]
+    public void OnlyExactTargetOutputsCanSkipTranslation(string scenario)
+    {
+        static string Hash(string text) =>
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+        const string script = "& $cli translate-recursive a\n& $cli emit-base-manifest b\n& $cli translate-mod c";
+        Write(Live, "build/hns/Code.pul", "old");
+        Write(Fresh, "build/hns/Code.pul", "new");
+        Write(Fresh, "Install.ps1", "& ./resume-hns.ps1");
+        var supplied = scenario == "changedScript" ? script + " different" : script;
+        Write(Fresh, "resume-hns.ps1", supplied);
+        var hashes = new Dictionary<string, string> { ["build/hns/Code.pul"] = Hash("new"), ["resume-hns.ps1"] = Hash(script) };
+        foreach (
+            var name in new[]
+            {
+                "generated-online/base_translation_mod_awareness.json",
+                "generated-online/base_translation_output.json",
+                "generated-online/base_translation_sources.bin",
+                "build/base-online/mkwii_base_function_ranges.json",
+                "build/base-online/mkwii_base_main_text.bin",
+                "build/base-online/mkwii_base_manifest.json",
+                "build/base-online/mkwii_base_rel_text.bin",
+            }
+        )
+        {
+            bool metadata = name.StartsWith("generated-online/") && name.EndsWith(".json");
+            hashes[name] = Hash(metadata ? Hash("new").ToLowerInvariant() : name);
+            if (scenario == "missing" && name.EndsWith("sources.bin"))
+                continue;
+            Write(Live, name, metadata ? Hash("old").ToLowerInvariant() : name);
+        }
+        if (scenario == "corrupt")
+            Write(Live, "build/base-online/mkwii_base_rel_text.bin", "damaged");
+        if (scenario == "changedHooks")
+            hashes["generated-online/base_translation_output.json"] = Hash("other");
+        if (scenario != "unsupported")
+            Write(Fresh, "base-translation.json", scenario == "badManifest" ? "{" : System.Text.Json.JsonSerializer.Serialize(hashes));
+
+        using var update = HnsIncrementalBuild.Prepare(Live, Stage, default)!;
+        Assert.Equal(scenario == "valid", update.ReusesTranslation);
+        Assert.Equal(supplied, File.ReadAllText(Path.Combine(Fresh, "resume-hns.ps1")));
+        Assert.Equal(scenario == "valid", File.Exists(Path.Combine(Fresh, "Install.cached.ps1")));
+        Assert.Equal(scenario == "valid", File.Exists(Path.Combine(Fresh, "generated-online/base_translation_sources.bin")));
+        if (!update.ReusesTranslation)
+            return;
+        string cached = File.ReadAllText(Path.Combine(Fresh, "resume-cached.ps1"));
+        Assert.DoesNotContain("translate-recursive", cached);
+        Assert.DoesNotContain("emit-base-manifest", cached);
+        Assert.Contains("translate-mod", cached);
+        Assert.Equal(
+            Hash("new").ToLowerInvariant(),
+            File.ReadAllText(Path.Combine(Fresh, "generated-online/base_translation_output.json"))
+        );
+    }
+
     public void Dispose() => Directory.Delete(root, true);
 }

@@ -5,6 +5,10 @@ namespace WheelWizard.Test.Features.Patches;
 public class LooseBrsarPatchFileNameTests
 {
     [Theory]
+    [InlineData("163 GRP_VO_RS_GOL_BAD.brwsd", "163.brwsd")]
+    [InlineData("471_GRP.brbnk", "471.brbnk")]
+    [InlineData("1.brwsd", "1.brwsd")]
+    [InlineData("008-song.BRSEQ", "8.brseq")]
     [InlineData("[001]sound.BRWSD", "1.brwsd")]
     [InlineData("[42].BRBNK", "42.brbnk")]
     [InlineData("[0]name.brwsd", "0.brwsd")]
@@ -20,7 +24,7 @@ public class LooseBrsarPatchFileNameTests
     [InlineData("[-1]sound.brwsd")]
     [InlineData("[2147483648]sound.brwsd")]
     [InlineData("[1]sound.szs")]
-    [InlineData("1.brwsd")]
+    [InlineData("1abc.brwsd")]
     public void InvalidNamesAreRejected(string name)
     {
         Assert.False(LooseBrsarPatchFileName.TryGetNormalizedFileName(name, out var result));

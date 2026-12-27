@@ -20,6 +20,44 @@ public class HnsPatchesTests : IDisposable
 
     public void Dispose() => Directory.Delete(temp, true);
 
+    [Fact]
+    public void ReadEditorLabelsAndRejectTruncation()
+    {
+        byte[] patch = new byte[80];
+        "LABL"u8.CopyTo(patch.AsSpan(32));
+        patch[39] = 32;
+        "RWAR"u8.CopyTo(patch.AsSpan(64));
+        patch[75] = 16;
+        Assert.Equal(patch[64..], BrsarPatchConverter.ReadPatchWave(patch, 32, 163));
+        Assert.Null(BrsarPatchConverter.ReadPatchWave(patch[..64], 32, 163));
+        Assert.Throws<InvalidDataException>(() => BrsarPatchConverter.ReadPatchWave(patch[..79], 32, 163));
+        patch[39] = 100;
+        Assert.Throws<InvalidDataException>(() => BrsarPatchConverter.ReadPatchWave(patch, 32, 163));
+    }
+
+    [Theory]
+    [InlineData("hns/hns.xml")]
+    [InlineData("riivolution/HNS-Plus.xml")]
+    public async Task LocalVoicePack(string xmlName)
+    {
+        if (Environment.GetEnvironmentVariable("HNS_TEST_VOICES") is not string voices) return;
+        paths.RootFolderPath.Returns(temp);
+        var root = Path.Combine(temp, "hns");
+        var xml = Path.Combine(temp, xmlName);
+        Directory.CreateDirectory(Path.GetDirectoryName(xml)!);
+        File.WriteAllText(xml, "<wiidisc><patch id='mystuffhns'><folder external='/hns/My Stuff'/></patch></wiidisc>");
+        var stuff = Directory.CreateDirectory(Path.Combine(root, "My Stuff")).FullName;
+        File.Copy(Environment.GetEnvironmentVariable("HNS_TEST_RSAR")!, Path.Combine(stuff, "revo_kart.brsar"));
+        var pack = Directory.CreateDirectory(Path.Combine(temp, "VoicePack")).FullName;
+        foreach (var file in Directory.GetFiles(voices, "*.br*"))
+            File.Copy(file, Path.Combine(pack, Path.GetFileName(file)));
+        manager.Mods.Returns([new Mod { Title = "VoicePack", IsEnabled = true, Priority = 1 }]);
+        await Service().Prepare(root, xml, "", Path.Combine(temp, "Patches"));
+        var output = File.ReadAllBytes(Path.Combine(root, "HnsLauncherPatches", "revo_kart.brsar"));
+        Assert.Contains("HnsLauncherPatches", File.ReadAllText(xml));
+        File.WriteAllBytes(Path.Combine(Environment.GetEnvironmentVariable("HNS_TEST_OUTPUT")!, Path.GetFileName(xml)+".brsar"),output);
+    }
+
     [Theory]
     [InlineData("hns/hns.xml")]
     [InlineData("riivolution/HNS-Plus.xml")]
