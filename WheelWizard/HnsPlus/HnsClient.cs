@@ -116,6 +116,7 @@ public static class HnsState
         string file = Path.Combine(Data, "hns-client.json");
         if (File.Exists(file))
             Config = JsonSerializer.Deserialize<HnsConfig>(File.ReadAllText(file)) ?? new();
+        HnsIncrementalBuild.Recover(Config.ManagedExecutable, Config.BuildDirectory);
         // Snapshot legacy shared metadata before any Dolphin update changes it.
         Config.WiiCompiledModVersion ??= Config.WiiCompiledVersion > 0 ? Config.ModVersion : "";
         if (Config.Mode is not (DolphinMode or WiiCompiledMode))
@@ -1047,28 +1048,87 @@ public sealed class HnsLauncherPage : UserControl
                 }
             }
 
-            string installer = Path.Combine(dir, "HNS-Plus", "Install.ps1");
-            if (!File.Exists(installer))
-                throw new IOException("Invalid HNS Plus setup.");
+            string stage = dir;
+            async Task<string> Build(string directory)
+            {
+                string installer = Path.Combine(directory, "HNS-Plus", "Install.ps1");
+                if (!File.Exists(installer))
+                    throw new IOException("Invalid HNS Plus setup.");
+                string compileLog = Path.Combine(Path.GetDirectoryName(installer)!, "compile.log");
+                if (File.Exists(compileLog))
+                    File.Move(compileLog, compileLog + ".previous", overwrite: true);
+                await RunBuildProcess(
+                    installer,
+                    HnsState.Config.Iso,
+                    modZip,
+                    compileLog,
+                    directory,
+                    cancellation.Token,
+                    Report,
+                    value => window.SetProgressStalled(value)
+                );
+                string result = Path.Combine(directory, "HNS-Plus/build-win/HNS-Plus.exe");
+                if (!File.Exists(result))
+                    throw new IOException("Build finished without HNS-Plus.exe. See logs in " + directory);
+                return result;
+            }
+
+            HnsIncrementalBuild? update = null;
             if (!hasBuildCache)
+            {
+                try
+                {
+                    string? live = HnsIncrementalBuild.Candidate(
+                        buildRoot,
+                        previous,
+                        HnsState.Config.WiiCompiledVersion,
+                        release.WiiCompiledVersion
+                    );
+                    if (live != null)
+                    {
+                        Report("Preparing incremental update", "Checking the compiler and reusing unchanged Ninja objects.", 35);
+                        update = await Task.Run(() => HnsIncrementalBuild.Prepare(live, stage, cancellation.Token));
+                        Idle();
+                        update?.Activate();
+                    }
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or AggregateException)
+                {
+                    update?.Dispose();
+                    update = null;
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    Idle();
+                    Report("Preparing clean build", "The old cache cannot be reused. Preparing fresh inputs.", 35);
+                    HnsIncrementalBuild.Quarantine(stage);
+                    await HnsArchiveExtractor.ExtractAsync(zip, stage, cancellationToken: cancellation.Token);
+                }
+            }
+
+            using var transaction = update;
+            string exe;
+            try
+            {
+                if (!hasBuildCache && update == null)
+                    File.WriteAllText(buildMarker, currentBuildIdentity);
+                exe = await Build(update?.DirectoryPath ?? stage);
+            }
+            catch (IOException) when (update != null && !cancellation.IsCancellationRequested)
+            {
+                update.Dispose();
+                Report("Retrying clean build", "Incremental compilation failed. The previous installation was restored.", 35);
+                HnsIncrementalBuild.Quarantine(stage);
+                await HnsArchiveExtractor.ExtractAsync(zip, stage, cancellationToken: cancellation.Token);
                 File.WriteAllText(buildMarker, currentBuildIdentity);
-            string compileLog = Path.Combine(Path.GetDirectoryName(installer)!, "compile.log");
-            if (File.Exists(compileLog))
-                File.Move(compileLog, compileLog + ".previous", overwrite: true);
-            await RunBuildProcess(
-                installer,
-                HnsState.Config.Iso,
-                modZip,
-                compileLog,
-                dir,
-                cancellation.Token,
-                Report,
-                value => window.SetProgressStalled(value)
-            );
-            string exe = Path.Combine(dir, "HNS-Plus/build-win/HNS-Plus.exe");
-            if (!File.Exists(exe))
-                throw new IOException("Build finished without HNS-Plus.exe. See logs in " + dir);
-            if (previous is not null)
+                exe = await Build(stage);
+                update = null;
+            }
+            cancellation.Token.ThrowIfCancellationRequested();
+            if (update != null)
+            {
+                File.WriteAllText(Path.Combine(update.DirectoryPath, "HNS-Plus", HnsState.SetupMarker), currentBuildIdentity);
+                update.Commit();
+            }
+            else if (previous is not null)
             {
                 var old = Path.GetDirectoryName(previous)!;
                 var fresh = Path.GetDirectoryName(exe)!;

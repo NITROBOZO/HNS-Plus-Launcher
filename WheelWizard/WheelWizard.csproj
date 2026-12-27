@@ -14,7 +14,7 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
         <!-- Program details -->
-        <Version>1.2.19</Version>
+        <Version>1.2.20</Version>
         <AssemblyTitle>HNS Plus Launcher</AssemblyTitle>
         <Product>HNS Plus</Product>
         <Description>HNS Plus launcher</Description>
@@ -124,4 +124,5 @@
         <EmbeddedResource Include="Features\Patches\Resources\*.json" />
     </ItemGroup>
 
+    <ItemGroup><InternalsVisibleTo Include="WheelWizard.Test" /></ItemGroup>
 </Project>
