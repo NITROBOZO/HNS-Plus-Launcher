@@ -25,6 +25,23 @@ public class RecompConfigPathsTests
     }
 
     [Fact]
+    public void ApplyPaths_ForOnlinePlay_DisablesLiveDolphinSharingAndUsesPrivateNand()
+    {
+        var fixture = new Fixture();
+        fixture.Fs.Directory.CreateDirectory("/dolphin/Wii");
+        fixture.UseDolphinData.Set(true, skipSave: true);
+
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig().IsSuccess);
+        Assert.Equal("/dolphin/Wii", fixture.NandRoot.Get());
+
+        Assert.True(fixture.Service.ApplyPathsToRecompConfig(forcePrivateNand: true).IsSuccess);
+
+        Assert.False(fixture.UseDolphinData.Get());
+        Assert.Equal("", fixture.NandRoot.Get());
+        fixture.RecompSettings.Received(1).RemoveTomlSetting(fixture.ConfigPath, "paths", "nand_root");
+    }
+
+    [Fact]
     public void ApplyPaths_FollowsAMovedRetroRewind_AndKeepsTheSetupValueWhenNothingIsInstalled()
     {
         var fixture = new Fixture();

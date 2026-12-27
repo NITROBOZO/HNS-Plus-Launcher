@@ -17,6 +17,7 @@ public partial class RecompSettings : UserControl
     private readonly IFileSystem fileSystem;
 
     private bool _loading;
+    private readonly Func<HnsLauncherPage>? hnsPage;
 
     private IFilePickerService FilePicker { get; }
 
@@ -40,9 +41,11 @@ public partial class RecompSettings : UserControl
         IRecompPaths recompPaths,
         IRecompDolphinDataService? dolphinData = null,
         IRecompEnvironment? recompEnvironment = null,
-        IRecompInstallService? recompInstallService = null
+        IRecompInstallService? recompInstallService = null,
+        Func<HnsLauncherPage>? hnsPage = null
     )
     {
+        this.hnsPage = hnsPage;
         this.fileSystem = fileSystem;
         FilePicker = filePicker;
         SettingsService = settingsService;
@@ -97,12 +100,14 @@ public partial class RecompSettings : UserControl
             OpenInstallFolder.IsEnabled = installed && fileSystem.Directory.Exists(installFolder);
             UninstallButton.IsEnabled = installed && !HnsState.IsHnsApp;
             WiiCompiledVersionText.Text = HnsState.IsHnsApp
-                ? installed && !string.IsNullOrWhiteSpace(HnsState.Config.ModVersion)
-                    ? $"v{HnsState.Config.ModVersion}"
+                ? installed && !string.IsNullOrWhiteSpace(HnsState.Config.WiiCompiledModVersion)
+                    ? $"v{HnsState.Config.WiiCompiledModVersion}"
                     : installed
                         ? "Built by HNS Plus Launcher"
                         : t("state.unknown")
                 : t("helper_text.installed_version", new { version = installed ? t("state.loading") : t("state.unknown") });
+            if (installed && HnsState.IsHnsApp && HnsState.IsWiiCompiled && hnsPage != null)
+                _ = CheckHnsBuildAsync();
             if (installed && !HnsState.IsHnsApp)
                 _ = RefreshWiiCompiledVersionAsync();
 
@@ -120,6 +125,45 @@ public partial class RecompSettings : UserControl
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task CheckHnsBuildAsync()
+    {
+        HnsUpdateButton.IsVisible = false;
+        var installed = HnsState.Config.WiiCompiledVersion;
+        WiiCompiledVersionText.Text = $"Installed build {installed}";
+        try
+        {
+            var release = await HnsState.Feed();
+            if (!HnsState.IsWiiCompiled || release.WiiCompiledVersion <= installed || installed != HnsState.Config.WiiCompiledVersion)
+                return;
+            var required = HnsState.IsGameUpdateAvailable(HnsState.InstalledModVersion, installed, true, release);
+            WiiCompiledVersionText.Text += $" - Build {release.WiiCompiledVersion} ({(required ? "required for online" : "optional")})";
+            HnsUpdateButton.IsVisible = true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or IOException)
+        {
+            WiiCompiledVersionText.Text += " - Update check unavailable";
+        }
+    }
+
+    private async void HnsUpdate_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (hnsPage == null || !HnsState.IsWiiCompiled)
+            return;
+        HnsUpdateButton.IsEnabled = false;
+        try
+        {
+            var result = await hnsPage().InstallFromHomeAsync();
+            if (result.IsFailure)
+                WiiCompiledVersionText.Text = result.Error.Message;
+            else
+                await CheckHnsBuildAsync();
+        }
+        finally
+        {
+            HnsUpdateButton.IsEnabled = true;
         }
     }
 

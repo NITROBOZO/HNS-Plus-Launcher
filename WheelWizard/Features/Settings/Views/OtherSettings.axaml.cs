@@ -113,9 +113,9 @@ public partial class OtherSettings : UserControl
     {
         if (HnsState.IsHnsApp)
         {
-            RetroRewindVersionText.Text = string.IsNullOrWhiteSpace(HnsState.Config.ModVersion)
+            RetroRewindVersionText.Text = string.IsNullOrWhiteSpace(HnsState.InstalledModVersion)
                 ? "Not installed"
-                : $"v{HnsState.Config.ModVersion}";
+                : $"v{HnsState.InstalledModVersion}";
             return;
         }
         var version = CustomDistributionSingletonService.RetroRewind.GetCurrentVersion()?.ToString() ?? t("state.unknown");

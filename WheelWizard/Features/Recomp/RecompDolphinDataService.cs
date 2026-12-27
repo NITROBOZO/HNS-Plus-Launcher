@@ -51,6 +51,9 @@ public interface IRecompDolphinDataService
     /// </summary>
     OperationResult ApplyPathsToRecompConfig();
 
+    /// <summary>Applies the paths while optionally disabling live Dolphin NAND sharing for online HNS play.</summary>
+    OperationResult ApplyPathsToRecompConfig(bool forcePrivateNand);
+
     /// <summary>Apply a confirmed settings change even if the same NAND mode was already selected.</summary>
     OperationResult ApplySelectedNand();
 }
@@ -230,11 +233,19 @@ public sealed class RecompDolphinDataService(
         return backup;
     }
 
-    public OperationResult ApplySelectedNand() => ApplyPathsToRecompConfig(explicitChoice: true);
+    public OperationResult ApplySelectedNand() => ApplyPathsToRecompConfigCore(explicitChoice: true);
 
-    public OperationResult ApplyPathsToRecompConfig() => ApplyPathsToRecompConfig(explicitChoice: false);
+    public OperationResult ApplyPathsToRecompConfig() => ApplyPathsToRecompConfigCore(explicitChoice: false);
 
-    private OperationResult ApplyPathsToRecompConfig(bool explicitChoice)
+    public OperationResult ApplyPathsToRecompConfig(bool forcePrivateNand)
+    {
+        if (forcePrivateNand && IsSharingEnabled)
+            SetSharingEnabled(false);
+
+        return ApplyPathsToRecompConfigCore(explicitChoice: false);
+    }
+
+    private OperationResult ApplyPathsToRecompConfigCore(bool explicitChoice)
     {
         var nandFolderPath = NandFolderPath is { } nand ? NormalizeFolder(nand) : null;
         try

@@ -24,9 +24,28 @@ public class HnsLauncherUpdateVersionTests
         Assert.Equal(expected, HnsState.IsLauncherUpdateAvailable(current, latest));
 
     [Theory]
+    [InlineData(5, true)]
+    [InlineData(6, false)]
+    [InlineData(7, false)]
+    public void NativeCompatibilityFloorAllowsOptionalPatches(int installed, bool required)
+    {
+        var feed = new HnsRelease
+        {
+            ModVersion = "209.1",
+            WiiCompiledVersion = 7,
+            MinimumWiiCompiledVersion = 6,
+        };
+        Assert.Equal(required, HnsState.IsGameUpdateAvailable("209", installed, true, feed));
+        Assert.True(HnsState.IsGameUpdateAvailable("209", installed, false, feed));
+    }
+
+    [Theory]
     [InlineData("208", 1, false, "208", 2, false)]
     [InlineData("207", 1, false, "208", 2, true)]
-    [InlineData("208", 1, true, "208", 2, true)]
+    [InlineData("208", 1, true, "208", 2, false)]
+    [InlineData("208.1", 5, true, "208.2", 6, false)]
+    [InlineData("208.1", 5, true, "209", 6, true)]
+    [InlineData("209", 6, true, "208.1", 5, false)]
     [InlineData("208", 2, true, "208", 2, false)]
     [InlineData("208", 3, true, "208", 2, false)]
     [InlineData("207", 2, true, "208", 2, true)]

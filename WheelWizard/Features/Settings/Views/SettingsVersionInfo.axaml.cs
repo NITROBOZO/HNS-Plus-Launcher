@@ -22,7 +22,7 @@ public partial class SettingsVersionInfo : UserControl
         InitializeComponent();
 
         RrVersionText.Text = HnsState.IsHnsApp
-            ? "HNS: v" + HnsState.Config.ModVersion
+            ? "HNS: v" + HnsState.InstalledModVersion
             : "RR: " + CustomDistributionSingletonService.RetroRewind.GetCurrentVersion();
 
         ReleaseText.Text = DevelopmentMode.IsEnabled ? "Dev" : "Release";

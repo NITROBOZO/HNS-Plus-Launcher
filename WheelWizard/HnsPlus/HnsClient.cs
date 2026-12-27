@@ -38,6 +38,7 @@ public class HnsConfig
     public string Mode { get; set; } = "Dolphin";
     public string ModVersion { get; set; } = "";
     public int WiiCompiledVersion { get; set; }
+    public string? WiiCompiledModVersion { get; set; }
     public string BuildDirectory { get; set; } = @"C:\HNSP";
     public string ManagedExecutable { get; set; } = "";
 }
@@ -53,6 +54,9 @@ public class HnsRelease
     public string Version { get; set; } = "";
     public string ModVersion { get; set; } = "";
     public int WiiCompiledVersion { get; set; }
+
+    // Set only when an older native build cannot participate online.
+    public int? MinimumWiiCompiledVersion { get; set; }
     public string News { get; set; } = "";
     public Asset Mod { get; set; } = new();
     public Asset Setup { get; set; } = new();
@@ -86,6 +90,7 @@ public static class HnsState
     public static HnsConfig Config = new();
     public static string ModRoot => Path.Combine(Data, "Mod");
     public static string DolphinUser => Path.Combine(Data, "DolphinUser");
+    public static string InstalledModVersion => IsWiiCompiled ? Config.WiiCompiledModVersion ?? Config.ModVersion : Config.ModVersion;
     public static bool IsWiiCompiled => Config.Mode == WiiCompiledMode;
     public static string DefaultBuildDirectory => @"C:\HNSP";
     public static string? WiiCompiledExecutable =>
@@ -111,6 +116,8 @@ public static class HnsState
         string file = Path.Combine(Data, "hns-client.json");
         if (File.Exists(file))
             Config = JsonSerializer.Deserialize<HnsConfig>(File.ReadAllText(file)) ?? new();
+        // Snapshot legacy shared metadata before any Dolphin update changes it.
+        Config.WiiCompiledModVersion ??= Config.WiiCompiledVersion > 0 ? Config.ModVersion : "";
         if (Config.Mode is not (DolphinMode or WiiCompiledMode))
             Config.Mode = DolphinMode;
         if (string.IsNullOrWhiteSpace(Config.BuildDirectory))
@@ -204,12 +211,18 @@ public static class HnsState
     public static bool IsLauncherUpdateAvailable(string currentVersion, string latestVersion) =>
         Version.TryParse(currentVersion, out var current) && Version.TryParse(latestVersion, out var latest) && latest > current;
 
-    public static bool IsGameUpdateAvailable(
-        string installedModVersion,
-        int installedBuildVersion,
-        bool isWiiCompiled,
-        HnsRelease release
-    ) => release.ModVersion != installedModVersion || (isWiiCompiled && release.WiiCompiledVersion > installedBuildVersion);
+    public static bool IsGameUpdateAvailable(string installedModVersion, int installedBuildVersion, bool isWiiCompiled, HnsRelease release)
+    {
+        if (!isWiiCompiled)
+            return release.ModVersion != installedModVersion;
+        if (installedBuildVersion > release.WiiCompiledVersion)
+            return false;
+        // A declared compatibility floor wins. Legacy feeds use the room ID
+        // before the first dot (208 and 208.1 share an online protocol).
+        if (release.MinimumWiiCompiledVersion is int minimum && minimum > 0 && minimum <= release.WiiCompiledVersion)
+            return installedBuildVersion < minimum;
+        return installedModVersion.Split('.')[0] != release.ModVersion.Split('.')[0];
+    }
 
     public static async Task Download(
         Asset asset,
@@ -314,10 +327,10 @@ public sealed class HnsLauncher(IServiceProvider services, Func<HnsLauncherPage>
         try
         {
             var release = await HnsState.Feed();
-            if (!installed || string.IsNullOrWhiteSpace(HnsState.Config.ModVersion))
+            if (!installed || string.IsNullOrWhiteSpace(HnsState.InstalledModVersion))
                 return WheelWizardStatus.NotInstalled;
             var needsUpdate = HnsState.IsGameUpdateAvailable(
-                HnsState.Config.ModVersion,
+                HnsState.InstalledModVersion,
                 HnsState.Config.WiiCompiledVersion,
                 HnsState.IsWiiCompiled,
                 release
@@ -778,9 +791,15 @@ public sealed class HnsLauncherPage : UserControl
                 throw new IOException("The launcher finished without producing HNS-Plus.exe.");
             string root = Path.Combine(Path.GetDirectoryName(executable)!, "hns");
             await PreparePatches(root, Path.Combine(root, "hns.xml"));
-            var nandResult = services.GetRequiredService<IRecompDolphinDataService>().ApplyPathsToRecompConfig();
+            var recompData = services.GetRequiredService<IRecompDolphinDataService>();
+            bool disabledDolphinNandSharing = recompData.IsSharingEnabled;
+            var nandResult = recompData.ApplyPathsToRecompConfig(forcePrivateNand: true);
             if (nandResult.IsFailure)
                 throw new IOException(nandResult.Error.Message);
+            if (disabledDolphinNandSharing)
+                SetStatus(
+                    "For HNS online play, live Dolphin NAND sharing was disabled. Dolphin data is untouched; WiiCompiled will use its private NAND or copy."
+                );
             Process.Start(
                 new ProcessStartInfo(executable) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(executable) }
             );
@@ -846,8 +865,11 @@ public sealed class HnsLauncherPage : UserControl
     {
         Save();
         Idle();
-        if (HnsState.IsWiiCompiled && HnsState.WiiCompiledExecutable is null)
+        if (HnsState.IsWiiCompiled)
+        {
             await Install();
+            return;
+        }
         release = await HnsState.Feed();
         string temp = Path.Combine(HnsState.Data, "stage-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
@@ -861,12 +883,7 @@ public sealed class HnsLauncherPage : UserControl
             foreach (string item in new[] { "hns/UI", "hns/Courses", "riivolution" })
                 if (!Directory.Exists(Path.Combine(unpack, item)))
                     throw new IOException("Incomplete HNS Plus download.");
-            string root = HnsState.IsWiiCompiled
-                ? Path.Combine(
-                    Path.GetDirectoryName(HnsState.WiiCompiledExecutable ?? throw new IOException("Build WiiCompiled first."))!,
-                    "hns"
-                )
-                : Path.Combine(HnsState.ModRoot, "hns");
+            string root = Path.Combine(HnsState.ModRoot, "hns");
             Directory.CreateDirectory(root);
             foreach (string dir in new[] { "UI", "Courses" })
             {
@@ -1065,7 +1082,7 @@ public sealed class HnsLauncherPage : UserControl
             }
             HnsState.Config.ManagedExecutable = exe;
             HnsState.Config.Mode = HnsState.WiiCompiledMode;
-            HnsState.Config.ModVersion = release.ModVersion;
+            HnsState.Config.WiiCompiledModVersion = release.ModVersion;
             HnsState.Config.WiiCompiledVersion = release.WiiCompiledVersion;
             mode.SelectedItem = HnsState.WiiCompiledMode;
             services.GetRequiredService<ISettingsManager>().ENABLE_RECOMP.Set(true);
@@ -1310,7 +1327,7 @@ public sealed class HnsLauncherPage : UserControl
                 + "\nLatest mod "
                 + release.ModVersion
                 + "; installed "
-                + (HnsState.Config.ModVersion.Length == 0 ? "not recorded" : HnsState.Config.ModVersion)
+                + (HnsState.InstalledModVersion.Length == 0 ? "not recorded" : HnsState.InstalledModVersion)
                 + "."
         );
         var current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);

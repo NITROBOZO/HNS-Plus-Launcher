@@ -243,7 +243,13 @@
                                        TextWrapping="Wrap" />
                         </StackPanel>
                         <components:ActionButton Grid.Column="1"
-                                           x:Name="UninstallButton"
+                                           x:Name="HnsUpdateButton"
+                                            IsVisible="False"
+                                            Size="Compact"
+                                            Text="Update WiiCompiled"
+                                            Click="HnsUpdate_OnClick" />
+                    <components:ActionButton Grid.Column="1"
+                                            x:Name="UninstallButton"
                                            Tone="Danger"
                                            Size="Compact"
                                            IconData="{StaticResource Trash}"
