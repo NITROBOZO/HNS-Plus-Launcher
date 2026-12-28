@@ -13,7 +13,8 @@ public static class HnsArchiveExtractor
         string archivePath,
         string destinationDirectory,
         IProgress<HnsArchiveExtractionProgress>? progress = null,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        bool reuseTools = false
     )
     {
         string destination = Path.GetFullPath(destinationDirectory);
@@ -30,11 +31,17 @@ public static class HnsArchiveExtractor
             FileOptions.Asynchronous | FileOptions.SequentialScan
         );
         using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
-        long totalBytes = archive.Entries.Aggregate(0L, static (total, entry) => checked(total + entry.Length));
+        var entries = archive
+            .Entries.Where(entry =>
+                !reuseTools || !entry.FullName.Replace('\\', '/').StartsWith(HnsToolCache.Tools + "/", StringComparison.OrdinalIgnoreCase)
+            )
+            .ToArray();
+        long lastUpdate = Environment.TickCount64;
+        long totalBytes = entries.Aggregate(0L, static (total, entry) => checked(total + entry.Length));
         long extractedBytes = 0;
         var buffer = new byte[81920];
 
-        foreach (var entry in archive.Entries)
+        foreach (var entry in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrEmpty(entry.FullName))
@@ -71,7 +78,11 @@ public static class HnsArchiveExtractor
                     break;
                 await target.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
                 extractedBytes += count;
-                progress?.Report(new HnsArchiveExtractionProgress(extractedBytes, totalBytes));
+                if (Environment.TickCount64 - lastUpdate >= 150)
+                {
+                    lastUpdate = Environment.TickCount64;
+                    progress?.Report(new HnsArchiveExtractionProgress(extractedBytes, totalBytes));
+                }
             }
         }
 

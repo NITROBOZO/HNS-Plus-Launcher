@@ -16,6 +16,17 @@ public static class LooseBrsarPatchFileName
             return false;
 
         var stem = fileName.AsSpan(0, fileName.Length - extension.Length);
+        // Preserve archive group names until the user's sound bank is available.
+        if (
+            stem.StartsWith("GRP_", StringComparison.OrdinalIgnoreCase)
+            && stem.Length > 4
+            && stem.IndexOfAnyExcept("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_".AsSpan()) < 0
+        )
+        {
+            normalizedFileName = stem.ToString().ToUpperInvariant() + extension;
+            return true;
+        }
+
         bool bracket = !stem.IsEmpty && stem[0] == '[';
         if (bracket)
             stem = stem[1..];

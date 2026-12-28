@@ -60,6 +60,8 @@ public class HnsRelease
     public string News { get; set; } = "";
     public Asset Mod { get; set; } = new();
     public Asset Setup { get; set; } = new();
+    public Asset? SetupCore { get; set; }
+    public string? ToolsTreeSha256 { get; set; }
     public Asset Launcher { get; set; } = new();
     public Asset Source { get; set; } = new();
 }
@@ -1080,7 +1082,7 @@ public sealed class HnsLauncherPage : UserControl
         HnsState.Save();
 
         using var cancellation = new CancellationTokenSource();
-        var window = new ProgressWindow("Installing WiiCompiled")
+        var window = new ProgressWindow("Installing WiiCompiled") { ShowElapsedTime = true }
             .SetGoal("Checking for WiiCompiled updates")
             .SetExtraText("Preparing the local WiiCompiled build. Keep the launcher open; use Cancel to stop safely.")
             .SetCancellationTokenSource(cancellation);
@@ -1138,7 +1140,6 @@ public sealed class HnsLauncherPage : UserControl
                 throw new IOException($"Cannot create the WiiCompiled build directory '{dir}'. Choose a writable location.", e);
             }
 
-            string zip = Path.Combine(dir, "setup.zip");
             string buildMarker = Path.Combine(dir, "HNS-Plus", HnsState.SetupMarker);
             string modZip = Path.Combine(HnsState.Data, "HNS-Plus-" + release.ModVersion + ".zip");
             if (File.Exists(modZip))
@@ -1149,35 +1150,59 @@ public sealed class HnsLauncherPage : UserControl
                     File.Delete(modZip);
             }
             if (!File.Exists(modZip))
-                await DownloadAsset(release.Mod, modZip, DownloadProgress("Downloading HNS Plus build source", 18, 25), cancellation.Token);
+                await DownloadAsset(release.Mod, modZip, DownloadProgress("Downloading HNS Plus build source", 5, 12), cancellation.Token);
 
-            if (hasBuildCache)
+            bool reusedTools = false;
+            async Task StageSetup()
             {
-                Report("Resuming WiiCompiled build", "Reusing the existing local Ninja build cache from the interrupted build.", 35);
-            }
-            else
-            {
-                Report("Downloading WiiCompiled tools", "Downloading the verified compiler and translator bundle.", 5);
-                await DownloadAsset(release.Setup, zip, DownloadProgress("Downloading WiiCompiled tools", 5, 18), cancellation.Token);
-
-                Report("Extracting compiler tools", "Extracting the verified tool bundle.", 25);
-                var extractionProgress = new Progress<HnsArchiveExtractionProgress>(update =>
-                {
+                var token = cancellation.Token;
+                Report("Checking WiiCompiled tools", "Checking the local tool files against this release.", 12);
+                string? tree =
+                    release.ToolsTreeSha256
+                    ?? (HnsToolCache.Setup9.Equals(release.Setup.Sha256, StringComparison.OrdinalIgnoreCase) ? HnsToolCache.Tree9 : null);
+                reusedTools = await Task.Run(() => HnsToolCache.TryExisting(buildRoot, previous, dir, tree, token), token);
+                Asset bundle = release.Setup;
+                if (reusedTools && release.SetupCore != null && !await HnsToolCache.HasFullArchive(buildRoot, release.Setup, token))
+                    bundle = release.SetupCore;
+                string title = reusedTools && bundle != release.Setup ? "Downloading build changes" : "Downloading WiiCompiled setup";
+                Report(
+                    "Checking setup cache",
+                    reusedTools ? "Reusing verified compiler tools." : "Looking for a verified setup archive.",
+                    18
+                );
+                string archive = await HnsToolCache.Archive(
+                    buildRoot,
+                    bundle,
+                    path => DownloadAsset(bundle, path, DownloadProgress(title, 18, 25), token),
+                    token
+                );
+                string goal = reusedTools ? "Preparing build files" : "Extracting compiler tools";
+                Report(
+                    goal,
+                    reusedTools ? "Using local tools. Extracting the remaining inputs." : "Preparing the verified tool bundle.",
+                    25
+                );
+                var progress = new Progress<HnsArchiveExtractionProgress>(update =>
                     Report(
-                        "Extracting compiler tools",
-                        $"Extracted {update.BytesExtracted / (1024d * 1024d):F0} of {update.TotalBytes / (1024d * 1024d):F0} MB.",
+                        goal,
+                        $"Extracted {update.BytesExtracted / 1048576d:F0} of {update.TotalBytes / 1048576d:F0} MiB.",
                         25 + 10 * update.Percentage / 100
-                    );
-                });
+                    )
+                );
                 try
                 {
-                    await HnsArchiveExtractor.ExtractAsync(zip, dir, extractionProgress, cancellation.Token);
+                    await Task.Run(() => HnsArchiveExtractor.ExtractAsync(archive, dir, progress, token, reusedTools), token);
                 }
                 catch (UnauthorizedAccessException e)
                 {
                     throw new IOException($"Cannot extract WiiCompiled tools to '{dir}'. Choose a writable build directory.", e);
                 }
             }
+
+            if (hasBuildCache)
+                Report("Resuming WiiCompiled build", "Reusing the existing local Ninja build cache from the interrupted build.", 35);
+            else
+                await StageSetup();
 
             string stage = dir;
             async Task<string> Build(string directory, bool reuseTranslation = false)
@@ -1218,7 +1243,9 @@ public sealed class HnsLauncherPage : UserControl
                     if (live != null)
                     {
                         Report("Preparing incremental update", "Checking the compiler and reusing unchanged Ninja objects.", 35);
-                        update = await Task.Run(() => HnsIncrementalBuild.Prepare(live, stage, cancellation.Token, release.Setup.Sha256));
+                        update = await Task.Run(
+                            () => HnsIncrementalBuild.Prepare(live, stage, cancellation.Token, release.Setup.Sha256, reusedTools)
+                        );
                         Idle();
                         update?.Activate();
                     }
@@ -1231,7 +1258,7 @@ public sealed class HnsLauncherPage : UserControl
                     Idle();
                     Report("Preparing clean build", "The old cache cannot be reused. Preparing fresh inputs.", 35);
                     HnsIncrementalBuild.Quarantine(stage);
-                    await HnsArchiveExtractor.ExtractAsync(zip, stage, cancellationToken: cancellation.Token);
+                    await StageSetup();
                 }
             }
 
@@ -1250,7 +1277,7 @@ public sealed class HnsLauncherPage : UserControl
                 update.Dispose();
                 Report("Retrying clean build", "Incremental compilation failed. The previous installation was restored.", 35);
                 HnsIncrementalBuild.Quarantine(stage);
-                await HnsArchiveExtractor.ExtractAsync(zip, stage, cancellationToken: cancellation.Token);
+                await StageSetup();
                 File.WriteAllText(buildMarker, currentBuildIdentity);
                 exe = await Build(stage);
                 update = null;
@@ -1281,7 +1308,6 @@ public sealed class HnsLauncherPage : UserControl
             services.GetRequiredService<ISettingsManager>().ENABLE_RECOMP.Set(true);
             Save();
             Report("WiiCompiled installed", "Your existing UserData, NAND, saves and My Stuff were preserved.", 100);
-            File.Delete(zip);
             File.Delete(modZip);
             SetStatus("WiiCompiled is installed. Your existing UserData, NAND, saves and My Stuff were preserved. Press Play HNS Plus.");
         }

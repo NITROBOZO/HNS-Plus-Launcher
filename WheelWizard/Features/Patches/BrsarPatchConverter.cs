@@ -570,6 +570,98 @@ public static class BrsarPatchConverter
         return bytes[offset..(offset + waveSize)];
     }
 
+    internal static Dictionary<int, byte[]> ResolveFiles(byte[] bank, IEnumerable<(string Name, byte[] Bytes)> files)
+    {
+        Dictionary<string, HashSet<int>>? groups = null;
+        var result = new Dictionary<int, byte[]>();
+        foreach (var (name, bytes) in files)
+        {
+            var sound = LooseBrsarPatchFileName.TryGetNormalizedFileName(name, out var normalized) ? normalized : name;
+            if (!int.TryParse(sound.Split('.')[0], out int id))
+            {
+                groups ??= GroupFiles(bank);
+                if (!groups.TryGetValue(sound, out var ids) || ids.Count == 0)
+                    throw new InvalidDataException(
+                        $"No matching sound in revo_kart.brsar for {name}. Use a numbered patch for this sound."
+                    );
+                if (ids.Count != 1)
+                    throw new InvalidDataException(
+                        $"Multiple sounds match {name}. Use a file ID from this group: {string.Join(", ", ids)}."
+                    );
+                id = ids.Single();
+                var expected = sound.ToLowerInvariant().Split('.')[^1] switch
+                {
+                    "brwsd" => "RWSD",
+                    "brbnk" => "RBNK",
+                    "brseq" => "RSEQ",
+                    _ => "",
+                };
+                if (bytes.Length < 4 || BinaryStrings.ReadAscii(bytes, 0, 4) != expected)
+                    throw new InvalidDataException($"Sound data does not match the extension of {name}.");
+            }
+            result[id] = bytes;
+        }
+        return result;
+    }
+
+    // Group names are SYMB strings. Each INFO group can contain several file types
+    // and multiple files of the same type, so a group index is never a file ID.
+    private static Dictionary<string, HashSet<int>> GroupFiles(byte[] bank)
+    {
+        var groups = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
+        int Read(int pos)
+        {
+            if (pos < 0 || pos > bank.Length - 4)
+                throw new InvalidDataException("Invalid sound bank offset.");
+            return BigEndianBinary.BufferToInt32(bank, pos);
+        }
+        if (!bank.AsSpan().StartsWith("RSAR"u8))
+            throw new InvalidDataException("Invalid sound bank.");
+        int sym = Read(0x10) + 8,
+            info = Read(0x18) + 8;
+        int table = sym + Read(sym);
+        int end = sym - 8 + Read(0x14);
+        if (sym < 8 || table < sym || end > bank.Length || table > end - 4 || info < 8)
+            throw new InvalidDataException("Invalid sound bank symbol table.");
+        int count = Read(table);
+        if (count < 0 || count > (end - table - 4) / 4)
+            throw new InvalidDataException("Invalid sound symbol count.");
+        int offset = ResolveDataRef(bank, info + 0x20, info) ?? throw new InvalidDataException("Missing sound groups.");
+        foreach (int group in ParseReferenceTable(bank, offset, info))
+        {
+            int index = Read(group);
+            if ((uint)index >= count)
+                continue;
+            int start = sym + Read(table + 4 + 4 * index);
+            if (start < sym || start >= end)
+                throw new InvalidDataException("Invalid sound group name.");
+            int stop = Array.IndexOf(bank, (byte)0, start, end - start);
+            if (stop < 0)
+                throw new InvalidDataException("Truncated sound group name.");
+            string name = Utf8.GetString(bank, start, stop - start);
+            var parsed = ParseGroupInfo(bank, group, info, index);
+            foreach (int item in parsed.ItemOffsets)
+            {
+                int pos = parsed.FileDataOffset + Read(item + 4);
+                if (pos < 0 || pos > bank.Length - 4)
+                    continue;
+                string? ext = BinaryStrings.ReadAscii(bank, pos, 4) switch
+                {
+                    "RWSD" => ".brwsd",
+                    "RBNK" => ".brbnk",
+                    "RSEQ" => ".brseq",
+                    _ => null,
+                };
+                if (ext == null)
+                    continue;
+                if (!groups.TryGetValue(name + ext, out var ids))
+                    groups[name + ext] = ids = [];
+                ids.Add(Read(item));
+            }
+        }
+        return groups;
+    }
+
     public static byte[] ApplyFiles(byte[] source, Dictionary<int, byte[]> replacements)
     {
         if (!source.AsSpan().StartsWith("RSAR"u8))

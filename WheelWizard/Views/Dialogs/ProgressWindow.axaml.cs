@@ -74,6 +74,8 @@ public partial class ProgressWindow : ModalContent
         InternalUpdate();
     }
 
+    internal bool ShowElapsedTime { get; set; }
+
     private void InternalUpdate()
     {
         var elapsedSeconds = _stopwatch.Elapsed.TotalSeconds;
@@ -87,7 +89,9 @@ public partial class ProgressWindow : ModalContent
 
         var remainingText = remainingSeconds is null ? t("state.unknown") : tTime((int)Math.Ceiling(remainingSeconds.Value));
 
-        var bottomText = $"{t("progress.estimated_time_remaining")} {remainingText}";
+        var bottomText = ShowElapsedTime
+            ? $"Elapsed {TimeSpan.FromSeconds(elapsedSeconds):hh\\:mm\\:ss}"
+            : $"{t("progress.estimated_time_remaining")} {remainingText}";
 
         if (_totalMb != null && elapsedSeconds > 0)
         {

@@ -187,7 +187,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
     void Build(string root, string iso, string staging, IEnumerable<string> files, string manual)
     {
         var changes = new Dictionary<string, List<KeyValuePair<string, byte[]>>>(Names);
-        var sounds = new Dictionary<int, byte[]>();
+        var sounds = new List<(string Name, byte[] Bytes)>();
         var whole = new Dictionary<string, string>(Names);
         var local = new Dictionary<string, string>(Names);
         foreach (var folder in new[] { "Courses", "UI", "My Stuff" })
@@ -198,12 +198,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         {
             if (Names.Equals(tag, "revo_kart"))
             {
-                string sound = Path.GetFileName(member);
-                if (LooseBrsarPatchFileName.TryGetNormalizedFileName(sound, out var normalized))
-                    sound = normalized;
-                if (!int.TryParse(sound.Split('.')[0], out int id))
-                    throw new InvalidDataException("Unsupported sound patch: " + member);
-                sounds[id] = bytes;
+                sounds.Add((Path.GetFileName(member), bytes));
                 return;
             }
             if (!changes.TryGetValue(tag, out var list))
@@ -295,6 +290,10 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
             File.WriteAllBytes(Path.Combine(staging, target), packed);
         }
         if (sounds.Count > 0)
-            File.WriteAllBytes(Path.Combine(staging, "revo_kart.brsar"), BrsarPatchConverter.ApplyFiles(Base("revo_kart.brsar"), sounds));
+        {
+            var bank = Base("revo_kart.brsar");
+            var patches = BrsarPatchConverter.ResolveFiles(bank, sounds);
+            File.WriteAllBytes(Path.Combine(staging, "revo_kart.brsar"), BrsarPatchConverter.ApplyFiles(bank, patches));
+        }
     }
 }

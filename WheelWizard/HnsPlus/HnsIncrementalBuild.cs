@@ -69,7 +69,13 @@ internal sealed class HnsIncrementalBuild : IDisposable
         return SHA256.HashData(left).AsSpan().SequenceEqual(SHA256.HashData(right));
     }
 
-    internal static HnsIncrementalBuild? Prepare(string live, string stageDirectory, CancellationToken token, string? setupHash = null)
+    internal static HnsIncrementalBuild? Prepare(
+        string live,
+        string stageDirectory,
+        CancellationToken token,
+        string? setupHash = null,
+        bool reusedTools = false
+    )
     {
         string staged = Path.Combine(stageDirectory, "HNS-Plus");
         foreach (
@@ -90,7 +96,7 @@ internal sealed class HnsIncrementalBuild : IDisposable
         // Keep timestamps only for byte-identical verified inputs. A touched
         // header otherwise invalidates every translated object in Ninja.
         var options = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 4 };
-        foreach (var tree in new[] { "runtime", "aurora-main", "Launcher/artifacts" })
+        foreach (var tree in reusedTools ? new[] { "runtime", "aurora-main" } : new[] { "runtime", "aurora-main", "Launcher/artifacts" })
         {
             Parallel.ForEach(
                 Directory.EnumerateFiles(Path.Combine(staged, tree), "*", SearchOption.AllDirectories),
