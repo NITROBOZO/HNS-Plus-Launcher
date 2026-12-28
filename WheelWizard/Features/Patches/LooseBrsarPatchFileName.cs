@@ -24,8 +24,11 @@ public static class LooseBrsarPatchFileName
             n++;
         if (n == 0 || !int.TryParse(stem[..n], out int fileId))
             return false;
-        if (bracket ? n == stem.Length || stem[n] != ']'
-            : n < stem.Length && !char.IsWhiteSpace(stem[n]) && stem[n] is not ('_' or '-' or '.'))
+        if (
+            bracket
+                ? n == stem.Length || stem[n] != ']'
+                : n < stem.Length && !char.IsWhiteSpace(stem[n]) && stem[n] is not ('_' or '-' or '.')
+        )
             return false;
 
         normalizedFileName = $"{fileId}{extension}";

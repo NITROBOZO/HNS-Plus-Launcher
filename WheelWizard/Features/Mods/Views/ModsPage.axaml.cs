@@ -85,6 +85,8 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
     private bool _viewInitialized;
     private const double DragThreshold = 5.0;
 
+    readonly IServiceProvider? skinServices;
+
     public ModsPage(
         IModalFactory popups,
         INavigationService navigation,
@@ -93,9 +95,11 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
         IFilePickerService filePicker,
         ISettingsManager settingsService,
         IModPatchConversionService modPatchConversionService,
-        IModManager modManagerService
+        IModManager modManagerService,
+        IServiceProvider? services = null
     )
     {
+        skinServices = services;
         Popups = popups;
         _navigation = navigation;
         CreatePreview = createPreview;
@@ -261,6 +265,92 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
         if (reloadResult.IsFailure)
             MessageTranslationHelper.ShowMessage(reloadResult.Error);
     }
+
+    private void EnableSync_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(HnsPlus.HnsState.Data);
+            System.IO.File.WriteAllText(HnsPlus.SharedSkins.Enabled, "enabled");
+            SkinNotice(
+                HnsPlus.HnsState.Config.Mode
+                    + " automatic sharing enabled. On Play, all participating BOZO WFC players can see your friend code and download changed driver and kart models from My Stuff and active patches. Only share models you have permission to distribute. Stop sharing here to remove them."
+            );
+        }
+        catch (Exception ex)
+        {
+            SkinNotice(ex.Message);
+        }
+    }
+
+    private async void StopSync_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var device = HnsPlus.SharedSkins.Device;
+            System.IO.File.Delete(HnsPlus.SharedSkins.Enabled);
+            var devices = System
+                .IO.Directory.GetFiles(HnsPlus.HnsState.Data, System.IO.Path.GetFileName(HnsPlus.SharedSkins.Enabled) + ".*.device")
+                .Append(device)
+                .Where(System.IO.File.Exists);
+            foreach (var registration in devices)
+            {
+                using var client = HnsPlus.SharedSkins.Connect();
+                HnsPlus.SharedSkins.Authorize(client, registration);
+                using var response = await client.DeleteAsync("me");
+                response.EnsureSuccessStatusCode();
+                System.IO.File.Delete(registration);
+            }
+            SkinNotice("Automatic sync stopped. Other players refresh on their next launch.");
+        }
+        catch (Exception ex)
+        {
+            SkinNotice("Server removal unconfirmed. Retry Stop sync. " + ex.Message);
+        }
+    }
+
+    private async void InstallSkins_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var selected = await FilePicker.OpenFilePickerAsync(
+                new Avalonia.Platform.Storage.FilePickerFileType("Shared skin pack") { Patterns = ["*.zip"] },
+                allowMultiple: false,
+                title: "Choose a shared HNS skin pack"
+            );
+            if (selected.Count == 0)
+                return;
+            var skins = Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<HnsPlus.SharedSkins>(
+                skinServices ?? throw new InvalidOperationException("Launcher services unavailable.")
+            );
+            await Task.Run(() => skins.Install(selected[0]));
+            SkinNotice("Pack installed. Everyone in the room should install this ZIP before starting the game.");
+        }
+        catch (Exception ex)
+        {
+            MessageTranslationHelper.ShowMessage(new OperationError { Message = ex.Message, Exception = ex });
+        }
+    }
+
+    private void DisableSkins_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.IO.File.Delete(HnsPlus.SharedSkins.Installed);
+            SkinNotice("Local skin pack removed. BOZO WFC sync is managed separately.");
+        }
+        catch (Exception ex)
+        {
+            MessageTranslationHelper.ShowMessage(new OperationError { Message = ex.Message, Exception = ex });
+        }
+    }
+
+    private static void SkinNotice(string message) =>
+        new MessageBoxWindow()
+            .SetMessageType(MessageBoxWindow.MessageType.Message)
+            .SetTitleText("Shared skins")
+            .SetInfoText(message)
+            .Show();
 
     private void OpenMyStuff_Click(object sender, RoutedEventArgs e) => OpenHnsFolder(false);
 

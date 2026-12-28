@@ -55,6 +55,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 .Concat(Files(work).OrderBy(p => p, StringComparer.Ordinal))
                 .OrderByDescending(Priority);
             Build(root, iso, staging, sources, manual);
+            ValidateCourses(root, iso, staging);
             bool active = Directory.EnumerateFiles(staging).Any();
             if (!active && existing.Count == 0 && !File.Exists(Path.Combine(output, ".hns-owned")))
                 return;
@@ -98,10 +99,89 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
 
     Dictionary<string, byte[]> Decode(byte[] bytes, string name)
     {
+        if (
+            bytes.Length >= 8
+            && bytes.AsSpan().StartsWith("Yaz0"u8)
+            && System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(4)) > 64 * 1024 * 1024
+        )
+            throw new InvalidDataException(name + " exceeds the 64 MiB archive expansion limit.");
         var archive = decoder.TryDecodeU8Archive(bytes);
         if (archive.IsFailure)
             throw new InvalidDataException(name + ": " + archive.Error.Message);
         return new(archive.Value.Files, Names);
+    }
+
+    // Compare against a clean source, never Base(), which includes the user's overrides.
+    // Validate before committing the generated overlay or starting either runtime.
+    void ValidateCourses(string root, string iso, string staging)
+    {
+        var courses = Files(Path.Combine(root, "Courses"))
+            .Where(p => Names.Equals(Path.GetExtension(p), ".szs"))
+            .ToDictionary(p => Path.GetFileName(p), Names);
+        foreach (var path in Files(Path.Combine(root, "My Stuff")).Concat(Files(staging)))
+        {
+            string name = Path.GetFileName(path);
+            if (!Names.Equals(Path.GetExtension(name), ".szs"))
+                continue;
+            try
+            {
+                byte[] original;
+                if (courses.TryGetValue(name, out var course))
+                    original = File.ReadAllBytes(course);
+                else
+                {
+                    var candidate = index
+                        .FindCandidates(name, "szs")
+                        .FirstOrDefault(c => c.RelativePath.StartsWith("Race/Course/", StringComparison.OrdinalIgnoreCase));
+                    if (candidate == null)
+                        continue;
+                    var extracted = Path.GetFullPath(Path.Combine(root, "..", "..", "Assets", "DATA", "files", candidate.RelativePath));
+                    if (File.Exists(Path.Combine(root, "hns.xml")) && File.Exists(extracted))
+                        original = File.ReadAllBytes(extracted);
+                    else
+                    {
+                        var read = disc.ReadFile(iso, candidate.RelativePath);
+                        if (read.IsFailure)
+                            throw new InvalidDataException("Cannot read the original course from the game dump.");
+                        original = read.Value;
+                    }
+                }
+                var baseline = Physics(original, name);
+                if (new FileInfo(path).Length > 32 * 1024 * 1024)
+                    throw new InvalidDataException("Course replacement exceeds 32 MiB.");
+                var actual = Physics(File.ReadAllBytes(path), name);
+                foreach (string key in baseline.Keys.Union(actual.Keys, StringComparer.Ordinal))
+                    if (
+                        !baseline.TryGetValue(key, out var expected)
+                        || !actual.TryGetValue(key, out var data)
+                        || !expected.AsSpan().SequenceEqual(data)
+                    )
+                        throw new InvalidDataException($"Changed, missing or added course data ({key}).");
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException)
+            {
+                throw new InvalidDataException(
+                    $"Cannot launch with {name}. {ex.Message} Remove its My Stuff replacement or disable its patch.",
+                    ex
+                );
+            }
+        }
+    }
+
+    Dictionary<string, byte[]> Physics(byte[] archive, string name)
+    {
+        var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var (member, bytes) in Decode(archive, name))
+        {
+            if (!Names.Equals(Path.GetExtension(member), ".kcl") && !Names.Equals(Path.GetExtension(member), ".kmp"))
+                continue;
+            string key = member.StartsWith("./", StringComparison.Ordinal) ? member[2..] : member;
+            if (!result.TryAdd(key, bytes))
+                throw new InvalidDataException($"Duplicate course data ({key}).");
+        }
+        if (!result.ContainsKey("course.kcl") || !result.ContainsKey("course.kmp"))
+            throw new InvalidDataException("Missing course.kcl or course.kmp.");
+        return result;
     }
 
     void Build(string root, string iso, string staging, IEnumerable<string> files, string manual)
