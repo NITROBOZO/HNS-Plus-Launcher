@@ -837,7 +837,9 @@ public sealed class HnsLauncherPage : UserControl
         liveWatch = null;
         bool synced = false;
         SharedSkins.ClearLive(root, xml);
-        if (File.Exists(SharedSkins.Enabled) && File.Exists(Path.Combine(root, "live-skins-v1")))
+        var protocol = Path.Combine(root, "live-skins-v1");
+        bool inGame = File.Exists(protocol) && File.ReadAllText(protocol).Trim() == "vote-v4";
+        if (inGame || (File.Exists(SharedSkins.Enabled) && File.Exists(protocol)))
         {
             var iso = HnsState.Config.Iso;
             var enabled = SharedSkins.Enabled;
@@ -845,11 +847,13 @@ public sealed class HnsLauncherPage : UserControl
             await Task.Run(() =>
             {
                 skins.Mount(root, xml, iso, SharedSkins.Installed, []);
-                skins.PrepareLive(root, xml);
+                skins.PrepareLive(root, xml, inGame && File.Exists(enabled));
             });
-            liveWatch = game => skins.Watch(game, root, iso, nand, enabled, cache);
+            liveWatch = game => skins.Watch(game, root, iso, nand, enabled, cache, inGame);
             synced = true;
-            skinStatus = " Live skin sync is waiting for BOZO WFC. Keep the launcher open.";
+            skinStatus = inGame
+                ? " Use Settings > Online > Skin sharing in game."
+                : " Live skin sync is waiting for BOZO WFC. Keep the launcher open.";
         }
         else if (File.Exists(SharedSkins.Enabled))
         {
@@ -901,12 +905,15 @@ public sealed class HnsLauncherPage : UserControl
             if (executable is null)
                 throw new IOException("The launcher finished without producing HNS-Plus.exe.");
             string root = Path.Combine(Path.GetDirectoryName(executable)!, "hns");
-            await PreparePatches(root, Path.Combine(root, "hns.xml"), HnsState.Nand);
             var recompData = services.GetRequiredService<IRecompDolphinDataService>();
             bool disabledDolphinNandSharing = recompData.IsSharingEnabled;
             var nandResult = recompData.ApplyPathsToRecompConfig(forcePrivateNand: true);
             if (nandResult.IsFailure)
                 throw new IOException(nandResult.Error.Message);
+            // Apply the path choice first. The game may use a private copy or a custom
+            // NAND instead of the portable default, even with Dolphin sharing disabled.
+            string nand = SharedSkins.RuntimeNand(executable);
+            await PreparePatches(root, Path.Combine(root, "hns.xml"), nand);
             if (disabledDolphinNandSharing)
                 SetStatus(
                     "For HNS online play, live Dolphin NAND sharing was disabled. Dolphin data is untouched; WiiCompiled will use its private NAND or copy."

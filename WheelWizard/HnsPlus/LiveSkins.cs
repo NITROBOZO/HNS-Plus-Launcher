@@ -37,7 +37,7 @@ public sealed partial class SharedSkins
                 Directory.Delete(Path.Combine(root, id), true);
     }
 
-    internal void PrepareLive(string root, string xml)
+    internal void PrepareLive(string root, string xml, bool defaultOn = false)
     {
         var doc = XDocument.Load(xml);
         var patch = doc.Root!.Elements("patch").Single(e => (string?)e.Attribute("id") == "hns");
@@ -60,6 +60,8 @@ public sealed partial class SharedSkins
             );
         }
         Add("index.bin", Slots * 64);
+        if (defaultOn)
+            Add("default.bin", 32);
         Add("status.bin", 96);
         WriteStatus(0, "");
         for (int i = 0; i < Slots; i++)
@@ -294,7 +296,27 @@ public sealed partial class SharedSkins
         File.Move(path + ".tmp", path, true);
     }
 
-    internal int ActiveSlot(string nand)
+    internal static string RuntimeNand(string executable)
+    {
+        string home = Path.GetDirectoryName(Path.GetFullPath(executable))!;
+        string user = Path.Combine(home, "UserData");
+        string config = Path.Combine(user, "Config.toml");
+        if (File.Exists(config))
+        {
+            var settings = Tomlyn.Toml.ToModel(File.ReadAllText(config));
+            if (
+                settings.TryGetValue("paths", out var section)
+                && section is Tomlyn.Model.TomlTable paths
+                && paths.TryGetValue("nand_root", out var value)
+                && value is string path
+                && !string.IsNullOrWhiteSpace(path)
+            )
+                return Path.GetFullPath(path, user);
+        }
+        return Path.Combine(user, "NAND");
+    }
+
+    internal int ActiveSlot(string nand, bool includeOff = false)
     {
         try
         {
@@ -311,6 +333,8 @@ public sealed partial class SharedSkins
             if (!data[..8].SequenceEqual(cookie))
                 return 0;
             int slot = BinaryPrimitives.ReadInt32BigEndian(data[8..]);
+            if (includeOff && slot == 0 && data[12..16].SequenceEqual("HNS2"u8))
+                return -1;
             return slot is >= 1 and <= 4 ? slot : 0;
         }
         catch (IOException)
@@ -319,7 +343,7 @@ public sealed partial class SharedSkins
         }
     }
 
-    internal void Watch(Process game, string root, string iso, string nand, string enabled, string cache)
+    internal void Watch(Process game, string root, string iso, string nand, string enabled, string cache, bool inGame = false)
     {
         _ = Task.Run(async () =>
         {
@@ -439,10 +463,15 @@ public sealed partial class SharedSkins
             }
             try
             {
-                while (!game.HasExited && File.Exists(enabled))
+                while (!game.HasExited && (inGame || File.Exists(enabled)))
                 {
-                    var slot = ActiveSlot(nand);
-                    if (slot != 0 && slot != previous)
+                    var slot = ActiveSlot(nand, inGame);
+                    if (slot < 0 && previous != 0)
+                    {
+                        await Stop();
+                        previous = 0;
+                    }
+                    else if (slot > 0 && slot != previous)
                     {
                         await Stop();
                         previous = slot;
