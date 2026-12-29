@@ -68,4 +68,36 @@ public class HnsSoundGroupTests
         );
         Assert.Same(last, Assert.Single(map).Value);
     }
+
+    [Fact]
+    public void AlternateCostumeResolvesToBaseVoiceGroup()
+    {
+        Assert.True(LooseBrsarPatchFileName.TryGetNormalizedFileName("GRP_VO_PC-6_CAN_NPC.brwsd", out var name));
+        Assert.Equal("GRP_VO_PC_CAN_NPC.brwsd", name);
+    }
+
+    [Fact]
+    public void OptionalDiscBankIntegration()
+    {
+        var path = Environment.GetEnvironmentVariable("HNS_AUDIO_BANK");
+        var folder = Environment.GetEnvironmentVariable("HNS_AUDIO_MOD");
+        if (path == null || folder == null)
+            return;
+        var bank = System.IO.File.ReadAllBytes(path);
+        var files = System
+            .IO.Directory.GetFiles(folder, "*.brwsd", System.IO.SearchOption.AllDirectories)
+            .Select(f => (System.IO.Path.GetFileName(f), System.IO.File.ReadAllBytes(f)))
+            .ToList();
+        Assert.NotEmpty(files);
+        var errors = new List<string>();
+        var ids = BrsarPatchConverter.ResolveFiles(bank, files, errors.Add);
+        Assert.Empty(errors);
+        Assert.Equal(files.Count, ids.Count);
+        files.Add(("GRP_UNKNOWN.brwsd", new byte[4]));
+        files.Add((files[0].Item1, new byte[4]));
+        var filtered = BrsarPatchConverter.ResolveFiles(bank, files, errors.Add);
+        Assert.Equal(2, errors.Count);
+        Assert.Equal(ids.Count, filtered.Count);
+        Assert.True(BrsarPatchConverter.ApplyFiles(bank, filtered).Length > bank.Length);
+    }
 }

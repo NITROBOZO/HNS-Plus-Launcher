@@ -37,7 +37,7 @@ public sealed partial class SharedSkins
                 Directory.Delete(Path.Combine(root, id), true);
     }
 
-    internal void PrepareLive(string root, string xml, bool defaultOn = false)
+    internal void PrepareLive(string root, string xml)
     {
         var doc = XDocument.Load(xml);
         var patch = doc.Root!.Elements("patch").Single(e => (string?)e.Attribute("id") == "hns");
@@ -60,8 +60,6 @@ public sealed partial class SharedSkins
             );
         }
         Add("index.bin", Slots * 64);
-        if (defaultOn)
-            Add("default.bin", 32);
         Add("status.bin", 96);
         WriteStatus(0, "");
         for (int i = 0; i < Slots; i++)

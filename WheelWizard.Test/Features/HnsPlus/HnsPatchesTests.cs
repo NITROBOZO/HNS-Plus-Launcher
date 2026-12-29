@@ -21,6 +21,28 @@ public class HnsPatchesTests : IDisposable
     public void Dispose() => Directory.Delete(temp, true);
 
     [Fact]
+    public async Task ExportStandaloneKeepsXmlAndSourceAndClearsDisabledFiles()
+    {
+        paths.RootFolderPath.Returns(temp);
+        manager.Mods.Returns([]);
+        var root = Path.Combine(temp, "hns");
+        var patches = Directory.CreateDirectory(Path.Combine(root, "Patches")).FullName;
+        var xml = Path.Combine(Directory.CreateDirectory(Path.Combine(temp, "riivolution")).FullName, "HNS-Plus.xml");
+        var original = "<wiidisc><patch id='hns'><folder disc='/hns/built' external='/hns/HnsLauncherPatches'/></patch></wiidisc>";
+        File.WriteAllText(xml, original);
+        var track = Path.Combine(patches, "example.brstm");
+        File.WriteAllBytes(track, [1, 2, 3]);
+        var output = Path.Combine(root, "HnsLauncherPatches", "example.brstm");
+        var svc = Service();
+        await svc.Export(temp, "", Path.Combine(temp, "manual"));
+        Assert.Equal(File.ReadAllBytes(track), File.ReadAllBytes(output));
+        File.Delete(track);
+        await svc.Export(temp, "", Path.Combine(temp, "manual"));
+        Assert.False(File.Exists(output));
+        Assert.Equal(original, File.ReadAllText(xml));
+    }
+
+    [Fact]
     public void ReadEditorLabelsAndRejectTruncation()
     {
         byte[] patch = new byte[80];

@@ -15,6 +15,15 @@ public static class LooseBrsarPatchFileName
         if (extension is not (".brwsd" or ".brbnk" or ".brseq"))
             return false;
 
+        // RR skin packs can annotate the driver with its costume slot (PC-6).
+        // HNS uses the matching base driver group in the disc bank.
+        if (fileName.StartsWith("GRP_VO_", StringComparison.OrdinalIgnoreCase))
+            fileName = System.Text.RegularExpressions.Regex.Replace(
+                fileName,
+                @"^(GRP_VO_[A-Za-z0-9]+)-[0-9]+(?=_)",
+                "$1",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant
+            );
         var stem = fileName.AsSpan(0, fileName.Length - extension.Length);
         // Preserve archive group names until the user's sound bank is available.
         if (

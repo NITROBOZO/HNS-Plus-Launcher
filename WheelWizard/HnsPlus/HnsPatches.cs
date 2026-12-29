@@ -13,6 +13,19 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
 {
     static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
     public static string Manual => Path.Combine(HnsState.Data, "Patches");
+    public string AudioNotice { get; private set; } = "";
+
+    static bool LooseSound(string path) => Path.GetExtension(path).ToLowerInvariant() is ".brwsd" or ".brbnk" or ".brseq";
+
+    static bool BadSound(Exception ex) =>
+        ex
+            is InvalidDataException
+                or ArgumentException
+                or IndexOutOfRangeException
+                or OverflowException
+                or FormatException
+                or KeyNotFoundException;
+
     const string Generated = "HnsLauncherPatches";
 
     public async Task Prepare(string root, string xml, string iso, string manual)
@@ -34,14 +47,44 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
     static IEnumerable<string> Files(string folder) =>
         Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories) : [];
 
-    static int Priority(string path) => int.TryParse(Path.GetFileName(path).Split('.')[0], out int p) ? p : int.MaxValue;
+    static int Priority(string path)
+    {
+        var name = Path.GetFileName(path);
+        int dot = name.IndexOf('.');
+        if (dot <= 0)
+            return 1000;
+        int result = 0;
+        foreach (var ch in name.AsSpan(0, dot))
+        {
+            if (!char.IsAsciiDigit(ch))
+                return 1000;
+            result = Math.Min(1000, result * 10 + ch - '0');
+        }
+        return result;
+    }
+
+    public Task Export(string destination, string iso, string manual)
+    {
+        string xml = Path.Combine(destination, "riivolution", "HNS-Plus.xml");
+        if (
+            !File.Exists(xml)
+            || !XDocument
+                .Load(xml)
+                .Descendants("folder")
+                .Any(f => (string?)f.Attribute("disc") == "/hns/built" && (string?)f.Attribute("external") == "/hns/" + Generated)
+        )
+            throw new InvalidDataException("Choose the updated standalone folder containing hns and riivolution.");
+        return Prepare(Path.Combine(destination, "hns"), xml, iso, manual);
+    }
 
     void Apply(string root, string xml, string iso, string manual, string work)
     {
         var document = XDocument.Load(xml);
-        var patch =
-            document.Root!.Elements("patch").SingleOrDefault(e => (string?)e.Attribute("id") == "mystuffhns")
-            ?? throw new InvalidDataException("This HNS Plus installation has no My Stuff patch.");
+        bool standalone = document.Descendants("folder").Any(f => (string?)f.Attribute("disc") == "/hns/built");
+        var patch = standalone
+            ? new XElement("patch")
+            : document.Root!.Elements("patch").SingleOrDefault(e => (string?)e.Attribute("id") == "mystuffhns")
+                ?? throw new InvalidDataException("This HNS Plus installation has no My Stuff patch.");
         var existing = patch.Elements("folder").Where(e => (string?)e.Attribute("external") == "/hns/" + Generated).ToList();
         string output = Path.Combine(root, Generated);
         string staging = output + "-" + Guid.NewGuid().ToString("N");
@@ -50,11 +93,12 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         Directory.CreateDirectory(staging);
         try
         {
-            var sources = Files(manual)
+            var sources = Files(Path.Combine(root, "Patches"))
+                .Concat(Files(manual))
                 .OrderBy(p => p, StringComparer.Ordinal)
                 .Concat(Files(work).OrderBy(p => p, StringComparer.Ordinal))
                 .OrderByDescending(Priority);
-            Build(root, iso, staging, sources, manual);
+            Build(root, iso, staging, sources, manual, standalone);
             ValidateCourses(root, iso, staging);
             bool active = Directory.EnumerateFiles(staging).Any();
             if (!active && existing.Count == 0 && !File.Exists(Path.Combine(output, ".hns-owned")))
@@ -62,10 +106,15 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
             existing.Remove();
             if (active)
                 patch.Add(new XElement("folder", new XAttribute("external", "/hns/" + Generated), new XAttribute("recursive", "false")));
-            document.Save(temporary);
+            if (!standalone)
+                document.Save(temporary);
             if (Directory.Exists(output))
             {
-                if (!File.Exists(Path.Combine(output, ".hns-owned")))
+                if (
+                    new DirectoryInfo(output).LinkTarget != null
+                    || !File.Exists(Path.Combine(output, ".hns-owned"))
+                    || File.ReadAllText(Path.Combine(output, ".hns-owned")) != "Regenerated on Play"
+                )
                     throw new IOException("Reserved patch directory already exists. Move it before launching: " + output);
                 Directory.Move(output, previous);
             }
@@ -76,7 +125,8 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                     File.WriteAllText(Path.Combine(staging, ".hns-owned"), "Regenerated on Play");
                     Directory.Move(staging, output);
                 }
-                File.Move(temporary, xml, true);
+                if (!standalone)
+                    File.Move(temporary, xml, true);
             }
             catch
             {
@@ -118,7 +168,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         var courses = Files(Path.Combine(root, "Courses"))
             .Where(p => Names.Equals(Path.GetExtension(p), ".szs"))
             .ToDictionary(p => Path.GetFileName(p), Names);
-        foreach (var path in Files(Path.Combine(root, "My Stuff")).Concat(Files(staging)))
+        foreach (var path in Files(Path.Combine(root, "MyStuff")).Concat(Files(Path.Combine(root, "My Stuff"))).Concat(Files(staging)))
         {
             string name = Path.GetFileName(path);
             if (!Names.Equals(Path.GetExtension(name), ".szs"))
@@ -184,15 +234,30 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         return result;
     }
 
-    void Build(string root, string iso, string staging, IEnumerable<string> files, string manual)
+    void Build(string root, string iso, string staging, IEnumerable<string> files, string manual, bool standalone)
     {
         var changes = new Dictionary<string, List<KeyValuePair<string, byte[]>>>(Names);
         var sounds = new List<(string Name, byte[] Bytes)>();
+        var skipped = new List<string>();
+        AudioNotice = "";
         var whole = new Dictionary<string, string>(Names);
         var local = new Dictionary<string, string>(Names);
-        foreach (var folder in new[] { "Courses", "UI", "My Stuff" })
+        foreach (var folder in new[] { "Courses", "UI", "MyStuff", "My Stuff" })
         foreach (var path in Files(Path.Combine(root, folder)))
             local[Path.GetFileName(path)] = path;
+
+        // The managed XML already mounts "My Stuff". Stage the compact spelling
+        // only when there is no corresponding file in that higher-priority folder.
+        if (!standalone)
+        {
+            foreach (var (name, path) in local)
+            {
+                if (Path.GetExtension(name).ToLowerInvariant() is not (".szs" or ".brstm" or ".brsar"))
+                    continue;
+                if (path.StartsWith(Path.Combine(root, "MyStuff") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    whole[name] = path;
+            }
+        }
 
         void Add(string tag, string member, byte[] bytes)
         {
@@ -206,15 +271,30 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
             list.Add(new(member, bytes));
         }
 
-        foreach (var path in files)
+        foreach (
+            var path in Files(Path.Combine(root, "MyStuff"))
+                .Concat(Files(Path.Combine(root, "My Stuff")))
+                .Where(LooseSound)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .Concat(files)
+        )
         {
             var name = Path.GetFileName(path);
             if (Names.Equals(name, "Award.szs"))
                 throw new InvalidDataException("Convert Award.szs to patches before launching.");
             string[] parts = name.Split('.');
             string ext = parts[^1].ToLowerInvariant();
-            if (ext is "brwsd" or "brbnk" or "brseq")
-                Add("revo_kart", name, File.ReadAllBytes(path));
+            if (LooseSound(path))
+            {
+                try
+                {
+                    Add("revo_kart", name, File.ReadAllBytes(path));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    skipped.Add(name + " - " + ex.Message);
+                }
+            }
             else if (parts.Length >= 3 && ext == "szs")
             {
                 foreach (var (member, bytes) in Decode(File.ReadAllBytes(path), name))
@@ -225,8 +305,17 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 && (index.FindCandidates(parts[^1] + ".szs", "szs").Count > 0 || local.ContainsKey(parts[^1] + ".szs"))
             )
             {
-                string member = name[..name.LastIndexOf('.')].Replace("[", "").Replace("]", "/");
+                string member = name[..name.LastIndexOf('.')];
+                var decoded = new System.Text.StringBuilder();
+                while (member.StartsWith('[') && member.IndexOf(']') is int end && end > 1)
+                {
+                    decoded.Append(member.AsSpan(1, end - 1)).Append('/');
+                    member = member[(end + 1)..];
+                }
+                member = decoded.Append(member).ToString();
                 string relative = Path.GetRelativePath(manual, path);
+                if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+                    relative = Path.GetRelativePath(Path.Combine(root, "Patches"), path);
                 if (
                     !Path.IsPathRooted(relative)
                     && !relative.StartsWith("..", StringComparison.Ordinal)
@@ -291,9 +380,23 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         }
         if (sounds.Count > 0)
         {
-            var bank = Base("revo_kart.brsar");
-            var patches = BrsarPatchConverter.ResolveFiles(bank, sounds);
-            File.WriteAllBytes(Path.Combine(staging, "revo_kart.brsar"), BrsarPatchConverter.ApplyFiles(bank, patches));
+            try
+            {
+                var bank = Base("revo_kart.brsar");
+                var ids = BrsarPatchConverter.ResolveFiles(bank, sounds, skipped.Add);
+                if (ids.Count > 0)
+                    File.WriteAllBytes(Path.Combine(staging, "revo_kart.brsar"), BrsarPatchConverter.ApplyFiles(bank, ids));
+            }
+            catch (Exception ex) when (BadSound(ex) || ex is IOException or UnauthorizedAccessException)
+            {
+                skipped.Add("revo_kart.brsar - " + ex.Message);
+            }
+        }
+        if (skipped.Count > 0)
+        {
+            AudioNotice = $" Audio warnings ({skipped.Count}). {skipped[0]}";
+            foreach (var warning in skipped)
+                System.Diagnostics.Trace.TraceWarning(warning);
         }
     }
 }

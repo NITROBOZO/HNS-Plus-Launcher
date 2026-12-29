@@ -570,36 +570,88 @@ public static class BrsarPatchConverter
         return bytes[offset..(offset + waveSize)];
     }
 
-    internal static Dictionary<int, byte[]> ResolveFiles(byte[] bank, IEnumerable<(string Name, byte[] Bytes)> files)
+    internal static Dictionary<int, byte[]> ResolveFiles(
+        byte[] bank,
+        IEnumerable<(string Name, byte[] Bytes)> files,
+        Action<string>? skipped = null
+    )
     {
         Dictionary<string, HashSet<int>>? groups = null;
         var result = new Dictionary<int, byte[]>();
+        var types = new Dictionary<int, string>();
+        if (skipped != null)
+        {
+            int Read(int p) => BigEndianBinary.BufferToInt32(bank, p);
+            int info = checked(Read(0x18) + 8);
+            List<int> Table(int pos) =>
+                ParseReferenceTable(bank, ResolveDataRef(bank, pos, info) ?? throw new InvalidDataException("Missing RSAR table."), info);
+            int count = Table(info + 0x18).Count;
+            foreach (var group in Table(info + 0x20))
+            foreach (var item in Table(group + 0x20))
+            {
+                int id = Read(item);
+                int start = checked(Read(group + 0x10) + Read(item + 4));
+                if ((uint)id < count && start >= 0 && start <= bank.Length - 4)
+                    types.TryAdd(id, BinaryStrings.ReadAscii(bank, start, 4));
+            }
+        }
         foreach (var (name, bytes) in files)
         {
-            var sound = LooseBrsarPatchFileName.TryGetNormalizedFileName(name, out var normalized) ? normalized : name;
-            if (!int.TryParse(sound.Split('.')[0], out int id))
+            try
             {
-                groups ??= GroupFiles(bank);
-                if (!groups.TryGetValue(sound, out var ids) || ids.Count == 0)
-                    throw new InvalidDataException(
-                        $"No matching sound in revo_kart.brsar for {name}. Use a numbered patch for this sound."
-                    );
-                if (ids.Count != 1)
-                    throw new InvalidDataException(
-                        $"Multiple sounds match {name}. Use a file ID from this group: {string.Join(", ", ids)}."
-                    );
-                id = ids.Single();
-                var expected = sound.ToLowerInvariant().Split('.')[^1] switch
+                var sound = LooseBrsarPatchFileName.TryGetNormalizedFileName(name, out var normalized) ? normalized : name;
+                if (!int.TryParse(sound.Split('.')[0], out int id))
                 {
-                    "brwsd" => "RWSD",
-                    "brbnk" => "RBNK",
-                    "brseq" => "RSEQ",
-                    _ => "",
-                };
-                if (bytes.Length < 4 || BinaryStrings.ReadAscii(bytes, 0, 4) != expected)
-                    throw new InvalidDataException($"Sound data does not match the extension of {name}.");
+                    groups ??= GroupFiles(bank);
+                    if (!groups.TryGetValue(sound, out var ids) || ids.Count == 0)
+                        throw new InvalidDataException(
+                            $"No matching sound in revo_kart.brsar for {name}. Use a numbered patch for this sound."
+                        );
+                    if (ids.Count != 1)
+                        throw new InvalidDataException(
+                            $"Multiple sounds match {name}. Use a file ID from this group: {string.Join(", ", ids)}."
+                        );
+                    id = ids.Single();
+                    var expected = sound.ToLowerInvariant().Split('.')[^1] switch
+                    {
+                        "brwsd" => "RWSD",
+                        "brbnk" => "RBNK",
+                        "brseq" => "RSEQ",
+                        _ => "",
+                    };
+                    if (bytes.Length < 4 || BinaryStrings.ReadAscii(bytes, 0, 4) != expected)
+                        throw new InvalidDataException($"Sound data does not match the extension of {name}.");
+                }
+                if (skipped != null)
+                {
+                    var magic = System.IO.Path.GetExtension(name).ToLowerInvariant() switch
+                    {
+                        ".brwsd" => "RWSD",
+                        ".brbnk" => "RBNK",
+                        ".brseq" => "RSEQ",
+                        _ => "",
+                    };
+                    if (
+                        !types.TryGetValue(id, out var actual)
+                        || actual != magic
+                        || bytes.Length < 16
+                        || BinaryStrings.ReadAscii(bytes, 0, 4) != magic
+                    )
+                        throw new InvalidDataException($"No compatible internal sound for ID {id}.");
+                    int size = BigEndianBinary.BufferToInt32(bytes, 8);
+                    if (size < 16 || size > bytes.Length)
+                        throw new InvalidDataException("Invalid audio length.");
+                    _ = ReadPatchWave(bytes, size, id);
+                }
+                result[id] = bytes;
             }
-            result[id] = bytes;
+            catch (Exception ex)
+                when (skipped != null
+                    && ex is (InvalidDataException or ArgumentException or IndexOutOfRangeException or OverflowException or FormatException)
+                )
+            {
+                skipped(name + " - " + ex.Message);
+            }
         }
         return result;
     }

@@ -2,11 +2,13 @@
 
 **HNS Plus is an unofficial fork of [CLF78’s HideNSeek](https://github.com/CLF78/HideNSeek).** CLF78 created the original Mario Kart Wii mod. HNS Plus is maintained independently.
 
-[Download HNS Plus Launcher 1.2.19 for Windows x64](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/HNS-Plus-Launcher-1.2.19.zip) · [Release manifest](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/release.json) · [Source for 1.2.19](https://github.com/NITROBOZO/HNS-Plus-Launcher/tree/hns-1.2.19)
+[Download HNS Plus Launcher 1.2.24 for Windows x64](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/HNS-Plus-Launcher-1.2.24.zip) · [Release manifest](https://github.com/NITROBOZO/HNS-Plus-Launcher/releases/latest/download/release.json) · [Source for 1.2.24](https://github.com/NITROBOZO/HNS-Plus-Launcher/tree/hns-1.2.24)
 
 HNS Plus Launcher is an independent fork of [Wheel Wizard](https://github.com/TeamWheelWizard/WheelWizard) by Patchzy, WantToBeeMe and contributors. It manages Hide and Seek Plus for Dolphin and WiiCompiled, with launcher and game updates from GitHub Releases and multiplayer through BOZO WFC.
 
 ## Getting started
+
+First boot enables My Stuff and Skin sharing even on existing saves. BOZO WFC participants can see your profile ID and selected custom race models. To opt out before connecting, choose Settings > Online > Skin sharing > Off and save. WiiCompiled build 14 is optional.
 
 1. Extract the launcher ZIP and run `HNS-Plus-Launcher.exe`.
 2. Select your own clean PAL Mario Kart Wii disc image (RMCP01). Use ISO or WBFS for WiiCompiled.

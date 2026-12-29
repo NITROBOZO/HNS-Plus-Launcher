@@ -266,23 +266,6 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
             MessageTranslationHelper.ShowMessage(reloadResult.Error);
     }
 
-    private void EnableSync_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            System.IO.Directory.CreateDirectory(HnsPlus.HnsState.Data);
-            System.IO.File.WriteAllText(HnsPlus.SharedSkins.Enabled, "enabled");
-            SkinNotice(
-                HnsPlus.HnsState.Config.Mode
-                    + " automatic sharing enabled. On Play, all participating BOZO WFC players can see your friend code and download changed driver and kart models from My Stuff and active patches. Only share models you have permission to distribute. Stop sharing here to remove them."
-            );
-        }
-        catch (Exception ex)
-        {
-            SkinNotice(ex.Message);
-        }
-    }
-
     private async void StopSync_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -301,11 +284,11 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
                 response.EnsureSuccessStatusCode();
                 System.IO.File.Delete(registration);
             }
-            SkinNotice("Automatic sync stopped. Other players refresh on their next launch.");
+            SkinNotice("Removal request complete. Set Skin sharing to Off in game to prevent new uploads.");
         }
         catch (Exception ex)
         {
-            SkinNotice("Server removal unconfirmed. Retry Stop sync. " + ex.Message);
+            SkinNotice("Server removal unconfirmed. Retry Remove uploaded models. " + ex.Message);
         }
     }
 
@@ -351,6 +334,42 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
             .SetTitleText("Shared skins")
             .SetInfoText(message)
             .Show();
+
+    private bool exportingPatches;
+
+    private async void ExportHns_Click(object sender, RoutedEventArgs e)
+    {
+        if (exportingPatches)
+            return;
+        exportingPatches = true;
+        try
+        {
+            var folders = await FilePicker.SelectFolderAsync("Select HNS Plus root on SD, USB or Dolphin");
+            if (folders.FirstOrDefault()?.Path is not { IsFile: true } target)
+                return;
+            var patches = Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<HnsPlus.HnsPatches>(
+                skinServices ?? throw new InvalidOperationException("Launcher services unavailable.")
+            );
+            await patches.Export(target.LocalPath, HnsPlus.HnsState.Config.Iso, HnsPlus.HnsPatches.Manual);
+            new MessageBoxWindow()
+                .SetMessageType(MessageBoxWindow.MessageType.Message)
+                .SetTitleText("HNS Plus patches")
+                .SetInfoText("Export complete. Restart the game to load the updated patches." + patches.AudioNotice)
+                .Show();
+        }
+        catch (Exception ex)
+        {
+            new MessageBoxWindow()
+                .SetMessageType(MessageBoxWindow.MessageType.Message)
+                .SetTitleText("Patch export failed")
+                .SetInfoText(ex.Message)
+                .Show();
+        }
+        finally
+        {
+            exportingPatches = false;
+        }
+    }
 
     private void OpenMyStuff_Click(object sender, RoutedEventArgs e) => OpenHnsFolder(false);
 

@@ -220,12 +220,14 @@ public static class HnsState
     private static HnsRelease LocalBuild() =>
         new()
         {
-            ModVersion = "210.0",
-            WiiCompiledVersion = 9,
-            MinimumWiiCompiledVersion = 9,
-            News = "Portable skin sync test. Keep HNS Plus Launcher open during online play.",
-            Mod = new() { Url = "HNS-Plus-Riivolution.zip", Sha256 = "B74E75AD70177C74A1690352A9A85D0882703DE7AC53CA11C7DECF4B5EB15159" },
-            Setup = new() { Url = "HNS-Plus-Windows.zip", Sha256 = "036F8F366B61CDC5B88C388A8653F63D923BC94C65176F71C48FC775E522AF55" },
+            ModVersion = "212.3",
+            WiiCompiledVersion = 14,
+            MinimumWiiCompiledVersion = 10,
+            ToolsTreeSha256 = HnsToolCache.Tree9,
+            News =
+                "First boot enables skin sharing even for existing saves. To opt out before voting, save Off in Settings > Online. Keep HNS Plus Launcher open during online play.",
+            Mod = new() { Url = "HNS-Plus-Riivolution.zip", Sha256 = "771936E7303549027D46CC89FCCF0E18C005D86621C767E3FDB0EE2C479FD382" },
+            Setup = new() { Url = "HNS-Plus-Windows.zip", Sha256 = "292069D95CA2D44B5A761D55260AD4D953CC7D19FF38AEF0D24AB030D83D1782" },
         };
 
     public static Task<HnsRelease> GameFeed(CancellationToken token = default) =>
@@ -847,12 +849,12 @@ public sealed class HnsLauncherPage : UserControl
             await Task.Run(() =>
             {
                 skins.Mount(root, xml, iso, SharedSkins.Installed, []);
-                skins.PrepareLive(root, xml, inGame && File.Exists(enabled));
+                skins.PrepareLive(root, xml);
             });
             liveWatch = game => skins.Watch(game, root, iso, nand, enabled, cache, inGame);
             synced = true;
             skinStatus = inGame
-                ? " Use Settings > Online > Skin sharing in game."
+                ? " Skin sharing defaults to On. BOZO WFC receives your profile ID and selected custom model. Change in Settings > Online."
                 : " Live skin sync is waiting for BOZO WFC. Keep the launcher open.";
         }
         else if (File.Exists(SharedSkins.Enabled))
@@ -887,6 +889,7 @@ public sealed class HnsLauncherPage : UserControl
         }
         if (!synced)
             await Task.Run(() => skins.Mount(root, xml, HnsState.Config.Iso, SharedSkins.Installed));
+        skinStatus += patches.AudioNotice;
         HnsTrophyTheme.Mount(root, xml, HnsTrophyTheme.Candidates(HnsState.Config.Iso, HnsState.Config.Dolphin, load));
     }
 
