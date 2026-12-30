@@ -12,6 +12,7 @@ namespace WheelWizard.HnsPlus;
 
 public sealed partial class SharedSkins
 {
+    internal HnsDisc Disc { get; set; } = HnsDisc.Pal;
     internal static string Enabled => Path.Combine(HnsState.Data, HnsState.IsWiiCompiled ? "pc-sync.enabled" : "dolphin-sync.enabled");
     internal static string Device => Enabled + ".device";
     const int MaxPack = 16 * 1024 * 1024;
@@ -40,9 +41,9 @@ public sealed partial class SharedSkins
         return fields[0];
     }
 
-    internal static async Task Pair(HttpClient client, string nand, string device, CancellationToken ct, int slot = 0)
+    internal static async Task Pair(HttpClient client, string nand, string device, CancellationToken ct, int slot = 0, HnsDisc? disc = null)
     {
-        var codes = LocalCodes(nand, slot);
+        var codes = LocalCodes(nand, slot, disc);
         if (File.Exists(device))
         {
             var fc = Authorize(client, device);
@@ -63,7 +64,7 @@ public sealed partial class SharedSkins
                 continue;
             using (
                 var save = File.Open(
-                    Path.Combine(nand, "title", "00010004", "524d4350", "data", "rksys.dat"),
+                    Path.Combine(nand, "title", "00010004", (disc ?? HnsDisc.Pal).Title, "data", "rksys.dat"),
                     FileMode.Open,
                     FileAccess.Read,
                     FileShare.ReadWrite
@@ -135,9 +136,8 @@ public sealed partial class SharedSkins
     Dictionary<string, byte[]> Clean(string root, string iso, string name)
     {
         var path = "Race/Kart/" + name;
-        var extracted = Path.GetFullPath(Path.Combine(root, "..", "..", "Assets", "DATA", "files", path));
         byte[] data;
-        if (File.Exists(Path.Combine(root, "hns.xml")) && File.Exists(extracted))
+        if (HnsPulsar.Extracted(root, path) is { } extracted)
             data = File.ReadAllBytes(extracted);
         else
         {
@@ -242,9 +242,9 @@ public sealed partial class SharedSkins
     internal string[] OtherPlayers { get; private set; } = [];
     internal HashSet<string> OwnModels { get; } = new();
 
-    internal static HashSet<string> LocalCodes(string nand, int slot = 0)
+    internal static HashSet<string> LocalCodes(string nand, int slot = 0, HnsDisc? disc = null)
     {
-        var path = Path.Combine(nand, "title", "00010004", "524d4350", "data", "rksys.dat");
+        var path = Path.Combine(nand, "title", "00010004", (disc ?? HnsDisc.Pal).Title, "data", "rksys.dat");
         var codes = new HashSet<string>();
         using var save = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         byte[] pid = new byte[4];

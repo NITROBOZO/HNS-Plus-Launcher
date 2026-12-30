@@ -319,7 +319,7 @@ public sealed partial class SharedSkins
         try
         {
             using var file = new FileStream(
-                Path.Combine(nand, "title", "00010004", "524d4350", "data", "hnssync.dat"),
+                Path.Combine(nand, "title", "00010004", Disc.Title, "data", "hnssync.dat"),
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete
@@ -354,7 +354,7 @@ public sealed partial class SharedSkins
                 {
                     try
                     {
-                        var code = LocalCodes(nand, slot).SingleOrDefault();
+                        var code = LocalCodes(nand, slot, Disc).SingleOrDefault();
                         if (code == null)
                         {
                             WriteStatus(slot, "Waiting for friend code");
@@ -370,7 +370,7 @@ public sealed partial class SharedSkins
                             && File.ReadAllText(old).StartsWith(code + "/", StringComparison.Ordinal)
                         )
                             File.Move(old, device);
-                        await Pair(http, nand, device, ct, slot);
+                        await Pair(http, nand, device, ct, slot, Disc);
                         if (http.DefaultRequestHeaders.GetValues("X-Bozo-Profile").Single() != code)
                             throw new InvalidDataException();
                         if (Selection(nand, slot) != null)

@@ -78,13 +78,16 @@ internal sealed class HnsIncrementalBuild : IDisposable
     )
     {
         string staged = Path.Combine(stageDirectory, "HNS-Plus");
+        var disc = HnsDisc.Installed(staged);
+        if (HnsDisc.Installed(live) != disc)
+            return null;
         foreach (
             string file in new[]
             {
                 "Launcher/artifacts/portable-tools/llvm-mingw/bin/clang-22.exe",
                 "Launcher/artifacts/portable-tools/llvm-mingw/bin/x86_64-w64-mingw32-clang++.exe",
                 "Launcher/NativeBuildFlags.ps1",
-                "projects/mkwii/hns.yml",
+                disc.Profile,
             }
         )
         {
@@ -112,9 +115,12 @@ internal sealed class HnsIncrementalBuild : IDisposable
 
         foreach (string tree in new[] { "Assets", "generated", "build-win" })
             CopyTree(Path.Combine(live, tree), Path.Combine(staged, tree), token, tree == "build-win");
-        string custom = Path.Combine(live, "build-win/hns/My Stuff");
-        if (Directory.Exists(custom))
-            CopyTree(custom, Path.Combine(staged, "build-win/hns/My Stuff"), token);
+        foreach (string name in new[] { "hns/My Stuff", "HNSPulsar/hns/My Stuff", "HNSPulsar/hns/MyStuff", "HNSPulsar/hns/Patches" })
+        {
+            string custom = Path.Combine(live, "build-win", name);
+            if (Directory.Exists(custom))
+                CopyTree(custom, Path.Combine(staged, "build-win", name), token);
+        }
         token.ThrowIfCancellationRequested();
         return new HnsIncrementalBuild(live, staged)
         {
@@ -130,7 +136,7 @@ internal sealed class HnsIncrementalBuild : IDisposable
         foreach (var item in new DirectoryInfo(from).EnumerateFileSystemInfos())
         {
             token.ThrowIfCancellationRequested();
-            if (output && item.Name.ToLowerInvariant() is "hns" or "hns-plus.exe" or "hns-plus.pdb")
+            if (output && item.Name.ToLowerInvariant() is "hns" or "hnspulsar" or "hns-plus.exe" or "hns-plus.pdb")
                 continue;
             if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("Linked cache file. Use a fresh build.");

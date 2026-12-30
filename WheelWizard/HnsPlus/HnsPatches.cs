@@ -26,7 +26,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 or FormatException
                 or KeyNotFoundException;
 
-    const string Generated = "HnsLauncherPatches";
+    internal const string Generated = "HnsLauncherPatches";
 
     public async Task Prepare(string root, string xml, string iso, string manual)
     {
@@ -65,6 +65,9 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
 
     public Task Export(string destination, string iso, string manual)
     {
+        // The game itself reads the loose files on the drive, this adds the launcher's.
+        if (HnsPulsar.Complete(destination))
+            return Prepare(HnsPulsar.Hns(destination), HnsPulsar.Xml(destination), iso, manual);
         string xml = Path.Combine(destination, "riivolution", "HNS-Plus.xml");
         if (
             !File.Exists(xml)
@@ -73,14 +76,16 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 .Descendants("folder")
                 .Any(f => (string?)f.Attribute("disc") == "/hns/built" && (string?)f.Attribute("external") == "/hns/" + Generated)
         )
-            throw new InvalidDataException("Choose the updated standalone folder containing hns and riivolution.");
+            throw new InvalidDataException("Choose the drive or folder that has HNSPulsar and riivolution in it.");
         return Prepare(Path.Combine(destination, "hns"), xml, iso, manual);
     }
 
     void Apply(string root, string xml, string iso, string manual, string work)
     {
         var document = XDocument.Load(xml);
-        bool standalone = document.Descendants("folder").Any(f => (string?)f.Attribute("disc") == "/hns/built");
+        var built = document.Descendants("folder").FirstOrDefault(f => (string?)f.Attribute("disc") == "/hns/built");
+        bool standalone = built != null;
+        bool pulsar = (string?)built?.Attribute("external") == HnsPulsar.Files + Generated;
         var patch = standalone
             ? new XElement("patch")
             : document.Root!.Elements("patch").SingleOrDefault(e => (string?)e.Attribute("id") == "mystuffhns")
@@ -93,13 +98,13 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         Directory.CreateDirectory(staging);
         try
         {
-            var sources = Files(Path.Combine(root, "Patches"))
+            var sources = (pulsar ? [] : Files(Path.Combine(root, "Patches"))) // the game does its own
                 .Concat(Files(manual))
                 .OrderBy(p => p, StringComparer.Ordinal)
                 .Concat(Files(work).OrderBy(p => p, StringComparer.Ordinal))
                 .OrderByDescending(Priority);
-            Build(root, iso, staging, sources, manual, standalone);
-            ValidateCourses(root, iso, staging);
+            Build(root, iso, staging, sources, manual, standalone, pulsar);
+            ValidateCourses(root, iso, staging, Path.Combine(root, pulsar ? "../Tracks" : "Courses"));
             bool active = Directory.EnumerateFiles(staging).Any();
             if (!active && existing.Count == 0 && !File.Exists(Path.Combine(output, ".hns-owned")))
                 return;
@@ -108,6 +113,9 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 patch.Add(new XElement("folder", new XAttribute("external", "/hns/" + Generated), new XAttribute("recursive", "false")));
             if (!standalone)
                 document.Save(temporary);
+            // A new Pulsar pack has it empty.
+            if (Directory.Exists(output) && !Directory.EnumerateFileSystemEntries(output).Any())
+                Directory.Delete(output);
             if (Directory.Exists(output))
             {
                 if (
@@ -163,11 +171,9 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
 
     // Compare against a clean source, never Base(), which includes the user's overrides.
     // Validate before committing the generated overlay or starting either runtime.
-    void ValidateCourses(string root, string iso, string staging)
+    void ValidateCourses(string root, string iso, string staging, string originals)
     {
-        var courses = Files(Path.Combine(root, "Courses"))
-            .Where(p => Names.Equals(Path.GetExtension(p), ".szs"))
-            .ToDictionary(p => Path.GetFileName(p), Names);
+        var courses = Files(originals).Where(p => Names.Equals(Path.GetExtension(p), ".szs")).ToDictionary(p => Path.GetFileName(p), Names);
         foreach (var path in Files(Path.Combine(root, "MyStuff")).Concat(Files(Path.Combine(root, "My Stuff"))).Concat(Files(staging)))
         {
             string name = Path.GetFileName(path);
@@ -185,8 +191,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                         .FirstOrDefault(c => c.RelativePath.StartsWith("Race/Course/", StringComparison.OrdinalIgnoreCase));
                     if (candidate == null)
                         continue;
-                    var extracted = Path.GetFullPath(Path.Combine(root, "..", "..", "Assets", "DATA", "files", candidate.RelativePath));
-                    if (File.Exists(Path.Combine(root, "hns.xml")) && File.Exists(extracted))
+                    if (HnsPulsar.Extracted(root, candidate.RelativePath) is { } extracted)
                         original = File.ReadAllBytes(extracted);
                     else
                     {
@@ -234,7 +239,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         return result;
     }
 
-    void Build(string root, string iso, string staging, IEnumerable<string> files, string manual, bool standalone)
+    void Build(string root, string iso, string staging, IEnumerable<string> files, string manual, bool standalone, bool pulsar)
     {
         var changes = new Dictionary<string, List<KeyValuePair<string, byte[]>>>(Names);
         var sounds = new List<(string Name, byte[] Bytes)>();
@@ -272,8 +277,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         }
 
         foreach (
-            var path in Files(Path.Combine(root, "MyStuff"))
-                .Concat(Files(Path.Combine(root, "My Stuff")))
+            var path in (pulsar ? [] : Files(Path.Combine(root, "MyStuff")).Concat(Files(Path.Combine(root, "My Stuff"))))
                 .Where(LooseSound)
                 .OrderBy(x => x, StringComparer.Ordinal)
                 .Concat(files)
@@ -284,7 +288,10 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 throw new InvalidDataException("Convert Award.szs to patches before launching.");
             string[] parts = name.Split('.');
             string ext = parts[^1].ToLowerInvariant();
-            if (LooseSound(path))
+            // The game puts sounds in place while it plays, no new sound bank is needed.
+            if (pulsar && (LooseSound(path) || name.EndsWith(".revo_kart.szs", StringComparison.OrdinalIgnoreCase)))
+                whole[name] = path;
+            else if (LooseSound(path))
             {
                 try
                 {
@@ -335,8 +342,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
             foreach (var candidate in index.FindCandidates(name).Select(c => c.RelativePath).Distinct())
             {
                 // Managed WiiCompiled builds already extracted the game partition.
-                var extracted = Path.GetFullPath(Path.Combine(root, "..", "..", "Assets", "DATA", "files", candidate));
-                if (File.Exists(Path.Combine(root, "hns.xml")) && File.Exists(extracted))
+                if (HnsPulsar.Extracted(root, candidate) is { } extracted)
                     return File.ReadAllBytes(extracted);
                 var read = disc.ReadFile(iso, candidate);
                 if (read.IsSuccess)

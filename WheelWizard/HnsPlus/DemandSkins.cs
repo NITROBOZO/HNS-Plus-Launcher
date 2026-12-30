@@ -32,7 +32,7 @@ public sealed partial class SharedSkins
         try
         {
             using var file = new FileStream(
-                Path.Combine(nand, "title", "00010004", "524d4350", "data", "hnssync.dat"),
+                Path.Combine(nand, "title", "00010004", Disc.Title, "data", "hnssync.dat"),
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete

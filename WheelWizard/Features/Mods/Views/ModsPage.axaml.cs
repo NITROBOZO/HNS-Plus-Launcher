@@ -275,7 +275,8 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
             var devices = System
                 .IO.Directory.GetFiles(HnsPlus.HnsState.Data, System.IO.Path.GetFileName(HnsPlus.SharedSkins.Enabled) + ".*.device")
                 .Append(device)
-                .Where(System.IO.File.Exists);
+                .Where(System.IO.File.Exists)
+                .ToArray();
             foreach (var registration in devices)
             {
                 using var client = HnsPlus.SharedSkins.Connect();
@@ -284,7 +285,12 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
                 response.EnsureSuccessStatusCode();
                 System.IO.File.Delete(registration);
             }
-            SkinNotice("Removal request complete. Set Skin sharing to Off in game to prevent new uploads.");
+            if (devices.Length == 0)
+                SkinNotice(
+                    "This launcher has uploaded nothing. The game shares skins itself, and the server forgets them two minutes after a vote. Set Skin sharing to Off in game to stop it."
+                );
+            else
+                SkinNotice("Removal request complete. Set Skin sharing to Off in game to prevent new uploads.");
         }
         catch (Exception ex)
         {
@@ -379,15 +385,13 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
     {
         try
         {
-            var path = patches
-                ? HnsPlus.HnsPatches.Manual
+            var path =
+                patches ? HnsPlus.HnsPatches.Manual
+                : !SettingsService.IsRecompModeActive() ? HnsPlus.HnsState.DolphinMyStuff
                 : System.IO.Path.Combine(
-                    SettingsService.IsRecompModeActive()
-                        ? System.IO.Path.GetDirectoryName(
-                            HnsPlus.HnsState.WiiCompiledExecutable ?? throw new System.IO.IOException("Build WiiCompiled first.")
-                        )!
-                        : HnsPlus.HnsState.ModRoot,
-                    "hns",
+                    HnsPlus.HnsPulsar.WindowsHns(
+                        HnsPlus.HnsState.WiiCompiledExecutable ?? throw new System.IO.IOException("Build WiiCompiled first.")
+                    ),
                     "My Stuff"
                 );
             System.IO.Directory.CreateDirectory(path);

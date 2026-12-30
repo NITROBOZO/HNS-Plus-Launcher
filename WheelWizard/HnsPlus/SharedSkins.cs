@@ -93,9 +93,10 @@ public sealed partial class SharedSkins(IDiscImageService disc, IGameBaselineSto
     public void Mount(string root, string xml, string iso, string file, List<(string Fc, string Path)>? remote = null)
     {
         var doc = XDocument.Load(xml);
-        var patch = doc.Root!.Elements("patch").SingleOrDefault(x => (string?)x.Attribute("id") == "hns");
+        var patch = doc.Root!.Elements("patch").SingleOrDefault(x => (string?)x.Attribute("id") is "hns" or HnsPulsar.PatchId);
         if (patch == null)
             return;
+        string external = (string?)patch.Attribute("id") == HnsPulsar.PatchId ? HnsPulsar.Files : "/hns/";
         var old = patch
             .Elements("file")
             .Where(x => ((string?)x.Attribute("disc"))?.StartsWith(Prefix, StringComparison.Ordinal) == true)
@@ -106,7 +107,7 @@ public sealed partial class SharedSkins(IDiscImageService disc, IGameBaselineSto
         var id = "SharedModels-" + Guid.NewGuid().ToString("N");
         var dir = Path.Combine(root, id);
         var temp = xml + "." + id;
-        var previous = old.Select(x => ((string?)x.Attribute("external"))?.Split('/').ElementAtOrDefault(2)).Distinct().ToArray();
+        var previous = old.Select(x => ((string?)x.Attribute("external"))?.Split('/').ElementAtOrDefault(^3)).Distinct().ToArray();
         old.Remove();
         bool committed = false;
         try
@@ -139,7 +140,7 @@ public sealed partial class SharedSkins(IDiscImageService disc, IGameBaselineSto
                         new XElement(
                             "file",
                             new XAttribute("disc", Prefix + key),
-                            new XAttribute("external", "/hns/" + id + "/" + key),
+                            new XAttribute("external", external + id + "/" + key),
                             new XAttribute("create", "true")
                         )
                     );
@@ -172,7 +173,7 @@ public sealed partial class SharedSkins(IDiscImageService disc, IGameBaselineSto
                                 new XElement(
                                     "file",
                                     new XAttribute("disc", Prefix + key),
-                                    new XAttribute("external", "/hns/" + id + "/" + relative),
+                                    new XAttribute("external", external + id + "/" + relative),
                                     new XAttribute("create", "true")
                                 )
                             );

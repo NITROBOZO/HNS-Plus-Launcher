@@ -59,7 +59,7 @@ public partial class RecompSettings : UserControl
         if (HnsState.IsHnsApp)
         {
             InstallationSectionLabel.Text = "HNS Plus WiiCompiled";
-            NotInstalledMessage.Text = "Build WiiCompiled from Home using your own PAL RMCP01 game dump.";
+            NotInstalledMessage.Text = "Build WiiCompiled from Home using your own Mario Kart Wii ISO or WBFS.";
             UninstallButton.IsVisible = false;
         }
 
@@ -135,7 +135,8 @@ public partial class RecompSettings : UserControl
         WiiCompiledVersionText.Text = $"Installed build {installed}";
         try
         {
-            var release = await HnsState.Feed();
+            var release = await HnsState.GameFeed();
+            release = HnsDisc.Windows(release) ?? release;
             if (!HnsState.IsWiiCompiled || release.WiiCompiledVersion <= installed || installed != HnsState.Config.WiiCompiledVersion)
                 return;
             var required = HnsState.IsGameUpdateAvailable(HnsState.InstalledModVersion, installed, true, release);

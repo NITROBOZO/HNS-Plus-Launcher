@@ -51,6 +51,11 @@ public class Asset
 
 public class HnsRelease
 {
+    public Dictionary<string, HnsRelease>? Regions { get; set; }
+
+    // The Dolphin mode, one pack for all regions. The rest of the feed is 214, for
+    // WiiCompiled and for launchers from before this field.
+    public HnsRelease? Pulsar { get; set; }
     public string Version { get; set; } = "";
     public string ModVersion { get; set; } = "";
     public int WiiCompiledVersion { get; set; }
@@ -95,12 +100,12 @@ public static class HnsState
             ? test
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HNSPlusLauncher");
     public static HnsConfig Config = new();
-    public static bool PortableDolphin =>
-        File.Exists(Path.Combine(AppContext.BaseDirectory, "hns", "live-skins-v1"))
-        && File.Exists(Path.Combine(AppContext.BaseDirectory, "hns", "hns", "HideNSeekP.bin"))
-        && File.Exists(Path.Combine(AppContext.BaseDirectory, "desktop", "HNS-Plus.xml"));
+
+    // The pack beside the launcher itself.
+    public static bool PortableDolphin => HnsPulsar.Complete(AppContext.BaseDirectory);
     public static string ModRoot => PortableDolphin ? AppContext.BaseDirectory : Path.Combine(Data, "Mod");
-    public static string DolphinXml => Path.Combine(ModRoot, PortableDolphin ? "desktop" : "riivolution", "HNS-Plus.xml");
+    public static string DolphinXml => HnsPulsar.Xml(ModRoot);
+    public static string DolphinMyStuff => Path.Combine(HnsPulsar.Hns(ModRoot), "My Stuff");
     public static string DolphinUser => Path.Combine(Data, "DolphinUser");
     public static string InstalledModVersion => IsWiiCompiled ? Config.WiiCompiledModVersion ?? Config.ModVersion : Config.ModVersion;
     public static bool IsWiiCompiled => Config.Mode == WiiCompiledMode;
@@ -212,34 +217,27 @@ public static class HnsState
         }
     }
 
-    public static bool PortableBuild =>
-        PortableDolphin
-        && File.Exists(Path.Combine(AppContext.BaseDirectory, "desktop", "HNS-Plus-Windows.zip"))
-        && File.Exists(Path.Combine(AppContext.BaseDirectory, "desktop", "HNS-Plus-Riivolution.zip"));
+    // A release beside the launcher, in desktop/release.json. Its Urls are the names of
+    // ZIPs there. For installing without a download and for testing before a release.
+    static string LocalFolder => Path.Combine(AppContext.BaseDirectory, "desktop");
+    public static bool PortableBuild => File.Exists(Path.Combine(LocalFolder, "release.json"));
 
-    private static HnsRelease LocalBuild() =>
-        new()
-        {
-            ModVersion = "212.3",
-            WiiCompiledVersion = 14,
-            MinimumWiiCompiledVersion = 10,
-            ToolsTreeSha256 = HnsToolCache.Tree9,
-            News =
-                "First boot enables skin sharing even for existing saves. To opt out before voting, save Off in Settings > Online. Keep HNS Plus Launcher open during online play.",
-            Mod = new() { Url = "HNS-Plus-Riivolution.zip", Sha256 = "771936E7303549027D46CC89FCCF0E18C005D86621C767E3FDB0EE2C479FD382" },
-            Setup = new() { Url = "HNS-Plus-Windows.zip", Sha256 = "292069D95CA2D44B5A761D55260AD4D953CC7D19FF38AEF0D24AB030D83D1782" },
-        };
+    internal static bool IsLocalAsset(string url) => Regex.IsMatch(url, @"\AHNS-Plus-[a-zA-Z0-9.-]+\.zip\z");
 
-    public static Task<HnsRelease> GameFeed(CancellationToken token = default) =>
-        PortableBuild ? Task.FromResult(LocalBuild()) : Feed(token);
+    static readonly JsonSerializerOptions FeedOptions = new() { PropertyNameCaseInsensitive = true };
+
+    public static async Task<HnsRelease> GameFeed(CancellationToken token = default)
+    {
+        if (!PortableBuild)
+            return await Feed(token);
+        await using var file = File.OpenRead(Path.Combine(LocalFolder, "release.json"));
+        return await JsonSerializer.DeserializeAsync<HnsRelease>(file, FeedOptions, token) ?? throw new IOException("Empty release.json.");
+    }
 
     public static async Task<HnsRelease> Feed(CancellationToken cancellationToken = default)
     {
-        return await Http.GetFromJsonAsync<HnsRelease>(
-                ReleaseFeed,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
-                cancellationToken
-            ) ?? throw new IOException("Empty update feed.");
+        return await Http.GetFromJsonAsync<HnsRelease>(ReleaseFeed, FeedOptions, cancellationToken)
+            ?? throw new IOException("Empty update feed.");
     }
 
     public static bool IsLauncherUpdateAvailable(string currentVersion, string latestVersion) =>
@@ -265,22 +263,19 @@ public static class HnsState
         CancellationToken cancellationToken = default
     )
     {
-        if (PortableBuild && (asset.Url is "HNS-Plus-Riivolution.zip" or "HNS-Plus-Windows.zip"))
+        if (PortableBuild && IsLocalAsset(asset.Url))
         {
-            var local = LocalBuild();
-            var expected = asset.Url == local.Mod.Url ? local.Mod.Sha256 : local.Setup.Sha256;
-            if (asset.Sha256 != expected)
-                throw new IOException("Unexpected portable build version.");
             var temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
             try
             {
-                await using var input = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "desktop", asset.Url));
+                await using var input = File.OpenRead(Path.Combine(LocalFolder, asset.Url));
                 await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
                 {
                     await input.CopyToAsync(output, cancellationToken);
                     output.Position = 0;
-                    if (Convert.ToHexString(await SHA256.HashDataAsync(output, cancellationToken)) != expected)
-                        throw new IOException("Portable build verification failed. Extract the complete ZIP again.");
+                    var actual = Convert.ToHexString(await SHA256.HashDataAsync(output, cancellationToken));
+                    if (!actual.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
+                        throw new IOException(asset.Url + " beside the launcher is incomplete or another version.");
                 }
                 File.Move(temp, path, true);
             }
@@ -383,9 +378,27 @@ public sealed class HnsLauncher(IServiceProvider services, Func<HnsLauncherPage>
             return WheelWizardStatus.NoDolphin;
         try
         {
+            var iso = HnsState.Config.Iso;
+            if (!HnsState.IsWiiCompiled)
+            {
+                if (File.Exists(iso))
+                    HnsDisc.Read(services.GetRequiredService<WheelWizard.DiscImages.IDiscImageService>(), iso);
+                if (!installed)
+                    return WheelWizardStatus.NotInstalled;
+                if (HnsState.PortableDolphin || (await HnsState.GameFeed()).Pulsar is not { } latest)
+                    return WheelWizardStatus.Ready;
+                return latest.ModVersion != HnsState.InstalledModVersion ? WheelWizardStatus.OutOfDate : WheelWizardStatus.Ready;
+            }
             var release = await HnsState.GameFeed();
-            if (installed && !HnsState.IsWiiCompiled && HnsState.PortableDolphin)
-                return WheelWizardStatus.Ready;
+            if (File.Exists(iso) || installed)
+            {
+                var selected = File.Exists(iso)
+                    ? HnsDisc.Read(services.GetRequiredService<WheelWizard.DiscImages.IDiscImageService>(), iso)
+                    : HnsDisc.ForExecutable(HnsState.WiiCompiledExecutable!);
+                if (installed && HnsDisc.ForExecutable(HnsState.WiiCompiledExecutable!) != selected)
+                    return WheelWizardStatus.NotInstalled;
+                release = selected.SelectWindows(release);
+            }
             if (!installed || string.IsNullOrWhiteSpace(HnsState.InstalledModVersion))
                 return WheelWizardStatus.NotInstalled;
             var needsUpdate = HnsState.IsGameUpdateAvailable(
@@ -395,6 +408,10 @@ public sealed class HnsLauncher(IServiceProvider services, Func<HnsLauncherPage>
                 release
             );
             return needsUpdate ? WheelWizardStatus.OutOfDate : WheelWizardStatus.Ready;
+        }
+        catch (IOException)
+        {
+            return WheelWizardStatus.NotInstalled;
         }
         catch (HttpRequestException)
         {
@@ -522,7 +539,8 @@ public sealed class HnsLauncherPage : UserControl
         settings.Children.Add(
             new TextBlock
             {
-                Text = "Dolphin is the recommended default. WiiCompiled is optional and compiles locally from your own PAL game dump.",
+                Text =
+                    "Dolphin is the recommended default. WiiCompiled is optional and compiles locally from your own supported game dump.",
                 TextWrapping = TextWrapping.Wrap,
                 Opacity = .75,
             }
@@ -535,12 +553,17 @@ public sealed class HnsLauncherPage : UserControl
                 FontWeight = FontWeight.SemiBold,
             }
         );
-        Field(settings, "Mario Kart Wii PAL game dump", iso, () => Pick(iso, "Game dump", "*.iso", "*.wbfs", "*.rvz"));
+        Field(
+            settings,
+            "Mario Kart Wii game dump (PAL / US / Japan / Korea)",
+            iso,
+            () => Pick(iso, "Game dump", "*.iso", "*.wbfs", "*.rvz")
+        );
         Field(settings, "Dolphin executable", dolphin, () => Pick(dolphin, "Dolphin.exe", "*.exe"));
         settings.Children.Add(
             new TextBlock
             {
-                Text = "The launcher builds and manages the WiiCompiled executable from your PAL ISO or WBFS.",
+                Text = "The launcher builds and manages the WiiCompiled executable from your ISO or WBFS.",
                 TextWrapping = TextWrapping.Wrap,
                 Opacity = .75,
             }
@@ -825,7 +848,9 @@ public sealed class HnsLauncherPage : UserControl
     Action<Process>? liveWatch;
     string skinStatus = "";
 
-    async Task PreparePatches(string root, string xml, string nand)
+    HnsDisc SelectedDisc() => HnsDisc.Read(services.GetRequiredService<WheelWizard.DiscImages.IDiscImageService>(), HnsState.Config.Iso);
+
+    async Task PreparePatches(string root, string xml, string nand, HnsDisc disc)
     {
         SetStatus("Preparing Wheel Wizard patches...");
         var reload = await services.GetRequiredService<WheelWizard.Mods.IModManager>().ReloadAsync();
@@ -835,17 +860,18 @@ public sealed class HnsLauncherPage : UserControl
         await patches.Prepare(root, xml, HnsState.Config.Iso, HnsPatches.Manual);
         var load = services.GetRequiredService<IDolphinPaths>().ConfiguredLoadFolderPath;
         var skins = ActivatorUtilities.CreateInstance<SharedSkins>(services);
+        skins.Disc = disc;
         skinStatus = "";
         liveWatch = null;
         bool synced = false;
         SharedSkins.ClearLive(root, xml);
         var protocol = Path.Combine(root, "live-skins-v1");
         bool inGame = File.Exists(protocol) && File.ReadAllText(protocol).Trim() == "vote-v4";
-        if (inGame || (File.Exists(SharedSkins.Enabled) && File.Exists(protocol)))
+        if (inGame || (File.Exists(SharedSkins.Enabled + disc.Suffix) && File.Exists(protocol)))
         {
             var iso = HnsState.Config.Iso;
-            var enabled = SharedSkins.Enabled;
-            var cache = Path.Combine(HnsState.Data, "BozoSkinCache", HnsState.Config.Mode);
+            var enabled = SharedSkins.Enabled + disc.Suffix;
+            var cache = Path.Combine(HnsState.Data, "BozoSkinCache", HnsState.Config.Mode + disc.Suffix);
             await Task.Run(() =>
             {
                 skins.Mount(root, xml, iso, SharedSkins.Installed, []);
@@ -857,7 +883,7 @@ public sealed class HnsLauncherPage : UserControl
                 ? " Skin sharing defaults to On. BOZO WFC receives your profile ID and selected custom model. Change in Settings > Online."
                 : " Live skin sync is waiting for BOZO WFC. Keep the launcher open.";
         }
-        else if (File.Exists(SharedSkins.Enabled))
+        else if (File.Exists(SharedSkins.Enabled + disc.Suffix))
         {
             SetStatus("Syncing BOZO WFC skins...");
             try
@@ -866,15 +892,15 @@ public sealed class HnsLauncherPage : UserControl
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(35));
                 await Task.Run(async () =>
                 {
-                    await SharedSkins.Pair(client, nand, SharedSkins.Device, timeout.Token);
-                    if (!File.Exists(SharedSkins.Enabled))
+                    await SharedSkins.Pair(client, nand, SharedSkins.Device + disc.Suffix, timeout.Token, disc: disc);
+                    if (!File.Exists(SharedSkins.Enabled + disc.Suffix))
                         throw new OperationCanceledException();
                     var remote = await skins.Sync(
                         client,
                         root,
                         HnsState.Config.Iso,
-                        Path.Combine(HnsState.Data, "BozoSkinCache", HnsState.Config.Mode),
-                        SharedSkins.LocalCodes(nand),
+                        Path.Combine(HnsState.Data, "BozoSkinCache", HnsState.Config.Mode + disc.Suffix),
+                        SharedSkins.LocalCodes(nand, disc: disc),
                         timeout.Token
                     );
                     skins.Mount(root, xml, HnsState.Config.Iso, SharedSkins.Installed, remote);
@@ -893,6 +919,22 @@ public sealed class HnsLauncherPage : UserControl
         HnsTrophyTheme.Mount(root, xml, HnsTrophyTheme.Candidates(HnsState.Config.Iso, HnsState.Config.Dolphin, load));
     }
 
+    // Mods of the Patches page and the manual folder. All else is the game's work.
+    async Task PreparePulsar(string root, string xml, HnsDisc disc)
+    {
+        SetStatus("Preparing Wheel Wizard patches...");
+        var reload = await services.GetRequiredService<WheelWizard.Mods.IModManager>().ReloadAsync();
+        if (reload.IsFailure)
+            throw new IOException(reload.Error.Message);
+        var patches = ActivatorUtilities.CreateInstance<HnsPatches>(services);
+        await patches.Prepare(root, xml, HnsState.Config.Iso, HnsPatches.Manual);
+        var skins = ActivatorUtilities.CreateInstance<SharedSkins>(services);
+        skins.Disc = disc;
+        await Task.Run(() => skins.Mount(root, xml, HnsState.Config.Iso, SharedSkins.Installed));
+        skinStatus = " The game shares skins itself, see Settings > Online." + patches.AudioNotice;
+        liveWatch = null;
+    }
+
     async Task Play()
     {
         Idle();
@@ -907,7 +949,13 @@ public sealed class HnsLauncherPage : UserControl
             }
             if (executable is null)
                 throw new IOException("The launcher finished without producing HNS-Plus.exe.");
-            string root = Path.Combine(Path.GetDirectoryName(executable)!, "hns");
+            var disc = HnsDisc.ForExecutable(executable);
+            if (File.Exists(HnsState.Config.Iso) && SelectedDisc() != disc)
+                throw new IOException($"Installed WiiCompiled uses {disc.Id}. Build WiiCompiled for the selected disc first.");
+            bool pulsar = HnsPulsar.IsPulsarBuild(executable);
+            string root = HnsPulsar.WindowsHns(executable),
+                xml = pulsar ? HnsPulsar.WindowsXml(executable) : Path.Combine(root, "hns.xml");
+            disc.CheckXml(xml);
             var recompData = services.GetRequiredService<IRecompDolphinDataService>();
             bool disabledDolphinNandSharing = recompData.IsSharingEnabled;
             var nandResult = recompData.ApplyPathsToRecompConfig(forcePrivateNand: true);
@@ -916,7 +964,10 @@ public sealed class HnsLauncherPage : UserControl
             // Apply the path choice first. The game may use a private copy or a custom
             // NAND instead of the portable default, even with Dolphin sharing disabled.
             string nand = SharedSkins.RuntimeNand(executable);
-            await PreparePatches(root, Path.Combine(root, "hns.xml"), nand);
+            if (pulsar)
+                await PreparePulsar(root, xml, disc);
+            else
+                await PreparePatches(root, xml, nand, disc);
             if (disabledDolphinNandSharing)
                 SetStatus(
                     "For HNS online play, live Dolphin NAND sharing was disabled. Dolphin data is untouched; WiiCompiled will use its private NAND or copy."
@@ -931,9 +982,10 @@ public sealed class HnsLauncherPage : UserControl
         {
             if (!File.Exists(HnsState.Config.Dolphin) || !File.Exists(HnsState.Config.Iso))
                 throw new IOException("Select Dolphin and your game dump first.");
-            string xml = HnsState.DolphinXml;
-            if (!File.Exists(xml))
+            if (!HnsPulsar.Complete(HnsState.ModRoot))
                 throw new IOException("Download the HNS Plus mod first.");
+            var disc = SelectedDisc();
+            disc.CheckXml(HnsState.DolphinXml);
             var dolphinPaths = services.GetRequiredService<IDolphinPaths>();
             var userFolderPath = string.IsNullOrWhiteSpace(dolphinPaths.UserFolderPath)
                 ? HnsState.DolphinUser
@@ -945,42 +997,9 @@ public sealed class HnsLauncherPage : UserControl
             )
                 userFolderPath = testUser;
             Directory.CreateDirectory(userFolderPath);
-            await PreparePatches(Path.Combine(HnsState.ModRoot, "hns"), xml, Path.Combine(userFolderPath, "Wii"));
-            var desc = new Dictionary<string, object>
-            {
-                ["base-file"] = HnsState.Config.Iso,
-                ["display-name"] = "HNS Plus",
-                ["type"] = "dolphin-game-mod-descriptor",
-                ["version"] = 1,
-                ["riivolution"] = new
-                {
-                    patches = new[]
-                    {
-                        new Dictionary<string, object>
-                        {
-                            ["root"] = HnsState.ModRoot,
-                            ["xml"] = xml,
-                            ["options"] = new[]
-                            {
-                                new Dictionary<string, object>
-                                {
-                                    ["choice"] = 1,
-                                    ["section-name"] = "HNS Plus",
-                                    ["option-name"] = "HNS Plus",
-                                },
-                                new Dictionary<string, object>
-                                {
-                                    ["choice"] = 2,
-                                    ["section-name"] = "HNS Plus",
-                                    ["option-name"] = "My Stuff",
-                                },
-                            },
-                        },
-                    },
-                },
-            };
+            await PreparePulsar(HnsPulsar.Hns(HnsState.ModRoot), HnsState.DolphinXml, disc);
             string file = Path.Combine(HnsState.Data, "HNS-Plus.json");
-            File.WriteAllText(file, JsonSerializer.Serialize(desc));
+            File.WriteAllText(file, JsonSerializer.Serialize(HnsPulsar.Descriptor(HnsState.Config.Iso, HnsState.ModRoot)));
             var p = new ProcessStartInfo(HnsState.Config.Dolphin) { UseShellExecute = false };
             foreach (var a in new[] { "-u", userFolderPath, "-C", "Dolphin.Core.EnableCheats=False", "-e", file })
                 p.ArgumentList.Add(a);
@@ -1006,74 +1025,28 @@ public sealed class HnsLauncherPage : UserControl
             SetStatus("Portable HNS Plus is ready. Extract a newer portable ZIP into a separate folder to update.");
             return;
         }
-        release = await HnsState.Feed();
+        var disc = SelectedDisc();
+        release = await HnsState.GameFeed();
+        var pulsar = release.Pulsar ?? throw new IOException("The Pulsar version of HNS Plus has not been released yet.");
         string temp = Path.Combine(HnsState.Data, "stage-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         try
         {
             SetStatus("Downloading HNS Plus from GitHub Releases...");
             string zip = Path.Combine(temp, "mod.zip");
-            await DownloadAsset(release.Mod, zip, "Downloading HNS Plus mod");
+            await DownloadAsset(pulsar.Mod, zip, "Downloading HNS Plus mod");
             string unpack = Path.Combine(temp, "mod");
-            ZipFile.ExtractToDirectory(zip, unpack);
-            foreach (string item in new[] { "hns/UI", "hns/Courses", "riivolution" })
-                if (!Directory.Exists(Path.Combine(unpack, item)))
-                    throw new IOException("Incomplete HNS Plus download.");
-            string root = Path.Combine(HnsState.ModRoot, "hns");
-            Directory.CreateDirectory(root);
-            foreach (string dir in new[] { "UI", "Courses" })
-            {
-                string target = Path.Combine(root, dir),
-                    backup = target + ".previous-" + DateTime.Now.ToString("yyyyMMddHHmmssfff");
-                string incoming = Path.Combine(root, dir + ".incoming-" + Guid.NewGuid().ToString("N"));
-                Copy(Path.Combine(unpack, "hns", dir), incoming);
-                if (Directory.Exists(target))
-                    Directory.Move(target, backup);
-                try
-                {
-                    Directory.Move(incoming, target);
-                }
-                catch
-                {
-                    if (Directory.Exists(backup))
-                        Directory.Move(backup, target);
-                    throw;
-                }
-            }
-            if (HnsState.Config.Mode == HnsState.DolphinMode)
-            {
-                string binary = Path.Combine(root, "hns");
-                Copy(Path.Combine(unpack, "hns/hns"), binary);
-                File.Copy(Path.Combine(unpack, "hns/Loader.bin"), Path.Combine(root, "Loader.bin"), true);
-                var desktop = Path.Combine(unpack, "desktop");
-                var xmlSource = File.Exists(Path.Combine(desktop, "HNS-Plus.xml")) ? desktop : Path.Combine(unpack, "riivolution");
-                Copy(xmlSource, Path.Combine(HnsState.ModRoot, "riivolution"));
-                var marker = Path.Combine(root, "live-skins-v1");
-                var incomingMarker = Path.Combine(unpack, "hns", "live-skins-v1");
-                if (File.Exists(incomingMarker))
-                    File.Copy(incomingMarker, marker, true);
-                else
-                    File.Delete(marker);
-            }
-            Directory.CreateDirectory(Path.Combine(root, "My Stuff"));
-            HnsState.Config.ModVersion = release.ModVersion;
+            await Task.Run(() => ZipFile.ExtractToDirectory(zip, unpack));
+            if (HnsPulsar.Complete(unpack))
+                disc.CheckXml(HnsPulsar.Xml(unpack));
+            await Task.Run(() => HnsPulsar.Install(unpack, HnsState.ModRoot));
+            HnsState.Config.ModVersion = pulsar.ModVersion;
             HnsState.Save();
-            SetStatus("HNS Plus " + release.ModVersion + " installed. WiiCompiled code updates require rebuilding the Windows version.");
+            SetStatus("HNS Plus " + pulsar.ModVersion + " installed. Everyone in a room needs this version.");
         }
         finally
         {
             Directory.Delete(temp, true);
-        }
-    }
-
-    static void Copy(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-        foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
-        {
-            string d = Path.Combine(to, Path.GetRelativePath(from, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(d)!);
-            File.Copy(f, d, true);
         }
     }
 
@@ -1082,9 +1055,11 @@ public sealed class HnsLauncherPage : UserControl
         Save();
         Idle();
         if (!File.Exists(HnsState.Config.Iso))
-            throw new IOException("Choose your PAL ISO or WBFS first.");
-        if (Path.GetExtension(HnsState.Config.Iso).Equals(".rvz", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Choose your ISO or WBFS first.");
+        if (Path.GetExtension(HnsState.Config.Iso).ToLowerInvariant() is not (".iso" or ".wbfs"))
             throw new IOException("WiiCompiled requires an ISO or WBFS game dump.");
+        string selectedIso = HnsState.Config.Iso;
+        var disc = SelectedDisc();
         string buildRoot = HnsState.ValidateBuildDirectory(buildDirectory.Text ?? HnsState.DefaultBuildDirectory);
         string? previous = HnsState.PreviousWiiCompiledExecutableForDataPreservation();
         HnsState.Config.BuildDirectory = buildRoot;
@@ -1134,7 +1109,9 @@ public sealed class HnsLauncherPage : UserControl
             ownerWindow?.SetCloseBlocked(true);
             closeBlocked = ownerWindow is not null;
             cancellation.Token.ThrowIfCancellationRequested();
-            release = await HnsState.GameFeed(cancellation.Token);
+            release = disc.SelectWindows(await HnsState.GameFeed(cancellation.Token));
+            if (release.Setup == null || string.IsNullOrWhiteSpace(release.Setup.Sha256) || release.WiiCompiledVersion <= 0)
+                throw new IOException($"WiiCompiled is not available for {disc.Id} yet.");
             string currentBuildIdentity = $"{release.WiiCompiledVersion}:{release.Setup.Sha256}";
             string? incompleteBuild = HnsState.FindIncompleteWiiCompiledBuild(buildRoot, currentBuildIdentity);
             string dir =
@@ -1151,7 +1128,7 @@ public sealed class HnsLauncherPage : UserControl
             }
 
             string buildMarker = Path.Combine(dir, "HNS-Plus", HnsState.SetupMarker);
-            string modZip = Path.Combine(HnsState.Data, "HNS-Plus-" + release.ModVersion + ".zip");
+            string modZip = Path.Combine(HnsState.Data, "HNS-Plus-" + release.ModVersion + disc.Suffix + ".zip");
             if (File.Exists(modZip))
             {
                 await using var modStream = File.OpenRead(modZip);
@@ -1214,9 +1191,11 @@ public sealed class HnsLauncherPage : UserControl
             else
                 await StageSetup();
 
+            disc.CheckSetup(Path.Combine(dir, "HNS-Plus"));
             string stage = dir;
             async Task<string> Build(string directory, bool reuseTranslation = false)
             {
+                disc.CheckSetup(Path.Combine(directory, "HNS-Plus"));
                 string installer = Path.Combine(directory, "HNS-Plus", reuseTranslation ? "Install.cached.ps1" : "Install.ps1");
                 if (!File.Exists(installer))
                     throw new IOException("Invalid HNS Plus setup.");
@@ -1225,7 +1204,7 @@ public sealed class HnsLauncherPage : UserControl
                     File.Move(compileLog, compileLog + ".previous", overwrite: true);
                 await RunBuildProcess(
                     installer,
-                    HnsState.Config.Iso,
+                    selectedIso,
                     modZip,
                     compileLog,
                     directory,
@@ -1236,6 +1215,12 @@ public sealed class HnsLauncherPage : UserControl
                 string result = Path.Combine(directory, "HNS-Plus/build-win/HNS-Plus.exe");
                 if (!File.Exists(result))
                     throw new IOException("Build finished without HNS-Plus.exe. See logs in " + directory);
+                HnsPulsar.PointToFiles(Path.GetDirectoryName(result)!);
+                disc.CheckXml(
+                    HnsPulsar.IsPulsarBuild(result)
+                        ? HnsPulsar.WindowsXml(result)
+                        : Path.Combine(directory, "HNS-Plus/build-win/hns/hns.xml")
+                );
                 return result;
             }
 
@@ -1246,7 +1231,7 @@ public sealed class HnsLauncherPage : UserControl
                 {
                     string? live = HnsIncrementalBuild.Candidate(
                         buildRoot,
-                        previous,
+                        previous != null && HnsDisc.ForExecutable(previous) == disc ? previous : null,
                         HnsState.Config.WiiCompiledVersion,
                         release.WiiCompiledVersion
                     );
@@ -1299,17 +1284,7 @@ public sealed class HnsLauncherPage : UserControl
                 update.Commit();
             }
             else if (previous is not null)
-            {
-                var old = Path.GetDirectoryName(previous)!;
-                var fresh = Path.GetDirectoryName(exe)!;
-                foreach (string rel in new[] { "UserData", "hns/My Stuff" })
-                {
-                    string a = Path.Combine(old, rel),
-                        b = Path.Combine(fresh, rel);
-                    if (Directory.Exists(a))
-                        Copy(a, b);
-                }
-            }
+                HnsPulsar.KeepPlayerFiles(Path.GetDirectoryName(previous)!, Path.GetDirectoryName(exe)!);
             HnsState.Config.ManagedExecutable = exe;
             HnsState.Config.Mode = HnsState.WiiCompiledMode;
             HnsState.Config.WiiCompiledModVersion = release.ModVersion;
@@ -1551,10 +1526,19 @@ public sealed class HnsLauncherPage : UserControl
     {
         Save();
         release = await HnsState.Feed();
+        var disc =
+            File.Exists(HnsState.Config.Iso) ? SelectedDisc()
+            : HnsState.IsWiiCompiled && HnsState.WiiCompiledExecutable is { } installedExe ? HnsDisc.ForExecutable(installedExe)
+            : HnsDisc.Pal;
+        var available =
+            !HnsState.IsWiiCompiled ? release.Pulsar
+            : HnsDisc.Windows(release) is { } windows ? windows
+            : disc == HnsDisc.Pal ? release
+            : release.Regions?.GetValueOrDefault(disc.Id);
         SetStatus(
             release.News
-                + "\nLatest mod "
-                + release.ModVersion
+                + $"\nLatest mod for {disc.Id} "
+                + (available?.ModVersion ?? "not yet available")
                 + "; installed "
                 + (HnsState.InstalledModVersion.Length == 0 ? "not recorded" : HnsState.InstalledModVersion)
                 + "."
@@ -1589,8 +1573,8 @@ public sealed class HnsLauncherPage : UserControl
     {
         Save();
         string dir =
-            HnsState.Config.Mode == HnsState.DolphinMode ? Path.Combine(HnsState.ModRoot, "hns/My Stuff")
-            : HnsState.WiiCompiledExecutable is { } executable ? Path.Combine(Path.GetDirectoryName(executable)!, "hns/My Stuff")
+            HnsState.Config.Mode == HnsState.DolphinMode ? HnsState.DolphinMyStuff
+            : HnsState.WiiCompiledExecutable is { } executable ? Path.Combine(HnsPulsar.WindowsHns(executable), "My Stuff")
             : throw new IOException("Build WiiCompiled from your game dump first.");
         Directory.CreateDirectory(dir);
         Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
