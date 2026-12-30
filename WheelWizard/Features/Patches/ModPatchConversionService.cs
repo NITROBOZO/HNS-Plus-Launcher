@@ -310,7 +310,8 @@ public sealed class ModPatchConversionService(
 
         return fileSystem.Path.GetExtension(filePath).Equals(".szs", StringComparison.OrdinalIgnoreCase)
             && !IsModdingArchiveFile(fileName)
-            && !KartSzsAllowList.IsAllowedFullCharacterOrKart(fileName);
+            && !KartSzsAllowList.IsAllowedFullCharacterOrKart(fileName)
+            && !KartSzsAllowList.IsCharacterSlot(fileName);
     }
 
     private static bool IsBrsarFileName(string fileName) => fileName.Equals("revo_kart.brsar", StringComparison.OrdinalIgnoreCase);

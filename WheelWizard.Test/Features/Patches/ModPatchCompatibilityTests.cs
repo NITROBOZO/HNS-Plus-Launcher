@@ -16,6 +16,10 @@ public class ModPatchCompatibilityTests
     [InlineData("[42]sound.BRWSD", true)]
     [InlineData("course.tag.szs", false)]
     [InlineData("notes.txt", false)]
+    [InlineData("ma_bike-pc-6.szs", false)]
+    [InlineData("mdf_kart_blue-pc-6.szs", false)]
+    [InlineData("pc-6-allkart.szs", false)]
+    [InlineData("castle-6.szs", true)]
     [InlineData("sound.brwsd", false)]
     public void CompatibilityUsesInjectedFilesAndRecognizesConvertibleArchives(string relativePath, bool expected)
     {
