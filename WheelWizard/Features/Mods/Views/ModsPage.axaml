@@ -60,6 +60,9 @@
             <StackPanel Spacing="6">
                 <components:ToggleCheckBox Variant="Switch" x:Name="EnableAllCheckbox" Content="{loc:T action.enable_all}"
                                            HorizontalAlignment="Left" IsVisible="{Binding HasMods}" Click="ToggleButton_OnIsCheckedChanged" />
+                <components:ToggleCheckBox Variant="Switch" x:Name="ShrinkModelsCheckbox" Content="Shrink large models"
+                                           ToolTip.Tip="Character models over the sharing limit get a smaller copy when you press Play, so that other players can see them. Your files are not changed."
+                                           HorizontalAlignment="Left" IsVisible="{Binding HasMods}" Click="ShrinkModels_Click" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="{Binding StoragePageTitle}" Classes="PageTitleText" Margin="0" />
                     <components:StatusBadge Text="0" x:Name="ListItemCount" VerticalAlignment="Center" />

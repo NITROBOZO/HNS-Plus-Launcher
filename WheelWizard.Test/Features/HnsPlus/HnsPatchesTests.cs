@@ -42,6 +42,45 @@ public class HnsPatchesTests : IDisposable
         Assert.Equal(original, File.ReadAllText(xml));
     }
 
+    // With a complete pack and a folder of models that are too large to share.
+    [Fact]
+    public async Task LocalLargeModels()
+    {
+        if (
+            Environment.GetEnvironmentVariable("HNS_TEST_PACK") is not string pack
+            || Environment.GetEnvironmentVariable("HNS_TEST_MODELS") is not string models
+        )
+            return;
+        paths.RootFolderPath.Returns(temp);
+        manager.Mods.Returns([]);
+        string output = Path.Combine(HnsPulsar.Hns(pack), HnsPatches.Generated),
+            kept = HnsPatches.SmallModels;
+        HnsPatches.SmallModels = Path.Combine(temp, "small");
+        try
+        {
+            var source = Directory.GetFiles(models, "*-bk.szs");
+            var before = source.ToDictionary(
+                f => f,
+                f => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)))
+            );
+            await Service().Export(pack, "", models);
+            Assert.All(source, f => Assert.InRange(new FileInfo(Path.Combine(output, Path.GetFileName(f))).Length, 100_000, 448 * 1024));
+            Assert.All(
+                before,
+                f => Assert.Equal(f.Value, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f.Key))))
+            );
+            HnsState.Config.ShrinkModels = false;
+            await Service().Export(pack, "", models);
+            Assert.All(source, f => Assert.Equal(new FileInfo(f).Length, new FileInfo(Path.Combine(output, Path.GetFileName(f))).Length));
+        }
+        finally
+        {
+            HnsState.Config.ShrinkModels = true;
+            HnsPatches.SmallModels = kept;
+            await Service().Export(pack, "", Path.Combine(temp, "none"));
+        }
+    }
+
     [Fact]
     public void ReadEditorLabelsAndRejectTruncation()
     {

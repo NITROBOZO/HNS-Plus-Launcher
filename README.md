@@ -10,7 +10,7 @@ HNS Plus Launcher is an independent fork of [Wheel Wizard](https://github.com/Te
 
 First boot enables My Stuff and Skin sharing even on existing saves. BOZO WFC participants can see your profile ID and selected custom race models. To opt out before connecting, choose Settings > Online > Skin sharing > Off and save.
 
-The Dolphin mode plays HNS Plus on Pulsar, one pack for PAL, US, Japanese and Korean discs. WiiCompiled is optional and plays the same version, also for all four discs. HNS Plus 213 and older cannot join their rooms. My Stuff and Patches of an older version are copied on the first install, the old folder is left alone.
+The Dolphin mode plays HNS Plus on Pulsar, one pack for PAL, US, Japanese and Korean discs. WiiCompiled is optional and plays the same version, also for all four discs. HNS Plus 215 and older cannot join their rooms. My Stuff and Patches of an older version are copied on the first install, the old folder is left alone.
 
 1. Extract the launcher ZIP and run `HNS-Plus-Launcher.exe`.
 2. Select your own clean Mario Kart Wii disc image. Use ISO or WBFS for WiiCompiled.
@@ -22,6 +22,7 @@ Compatible WiiCompiled updates are optional under Settings > WiiCompiled. See th
 ## Customization
 
 - **Patches** supports imported mods, enable switches and priority ordering. The arrow beside Browse opens the manual Patches and My Stuff folders.
+- **Shrink large models** makes smaller copies of character models that are over the sharing limit when you press Play. It never changes your own files. `ModelShrinker.cs` drops unused textures, stores numbers compactly, and only then reduces textures and triangles.
 - Manual Patches are shared. My Stuff is separate for each runtime. Restart the game through the launcher to apply changes.
 - For WiiCompiled the launcher can link a compatible local Retro Rewind 4.2.6 trophy theme. Without it, HNS Plus uses fallback icons.
 - Use the Miis page to manage your local Miis. Close the game before editing player data.

@@ -239,6 +239,28 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         return result;
     }
 
+    internal static string SmallModels = Path.Combine(HnsState.Data, "SmallModels");
+
+    // The mod's own file is never changed. Each one is made smaller once and kept by its content.
+    string? Smaller(string path)
+    {
+        string name = Path.GetFileName(path);
+        if (!ModelShrinker.Handles(name) || new FileInfo(path).Length is < 100 * 1024 or > 16 * 1024 * 1024)
+            return null;
+        var data = File.ReadAllBytes(path);
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
+        string kept = Path.Combine(SmallModels, $"{ModelShrinker.Version}-{hash}{Path.GetExtension(name)}");
+        // An empty file says that this one is fine as it is, or cannot be made smaller.
+        if (!File.Exists(kept))
+        {
+            Directory.CreateDirectory(SmallModels);
+            string temporary = kept + "." + Guid.NewGuid().ToString("N");
+            File.WriteAllBytes(temporary, ModelShrinker.Shrink(name, data, decoder) ?? []);
+            File.Move(temporary, kept, true);
+        }
+        return new FileInfo(kept).Length > 0 ? kept : null;
+    }
+
     void Build(string root, string iso, string staging, IEnumerable<string> files, string manual, bool standalone, bool pulsar)
     {
         var changes = new Dictionary<string, List<KeyValuePair<string, byte[]>>>(Names);
@@ -353,8 +375,18 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
             );
         }
 
-        foreach (var (name, path) in whole)
-            File.Copy(path, Path.Combine(staging, name), true);
+        // The game reads its own My Stuff folder. A smaller copy here comes before a large file there.
+        if (pulsar && HnsState.Config.ShrinkModels)
+            foreach (var folder in new[] { "MyStuff", "My Stuff" })
+            foreach (var path in Files(Path.Combine(root, folder)))
+                if (ModelShrinker.Handles(Path.GetFileName(path)) && !whole.ContainsKey(Path.GetFileName(path)))
+                    if (Smaller(path) is { } smaller)
+                        File.Copy(smaller, Path.Combine(staging, Path.GetFileName(path)), true);
+        Parallel.ForEach(
+            whole,
+            file =>
+                File.Copy((HnsState.Config.ShrinkModels ? Smaller(file.Value) : null) ?? file.Value, Path.Combine(staging, file.Key), true)
+        );
         foreach (var (tag, list) in changes)
         {
             string target = tag + ".szs";
