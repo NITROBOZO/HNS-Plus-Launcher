@@ -150,7 +150,9 @@ public static class HnsState
             JsonSerializer.Serialize(Config, new JsonSerializerOptions { WriteIndented = true })
         );
 
-    public static bool Running() => new[] { "HNS-Plus", "HNS", "Dolphin" }.Any(n => Process.GetProcessesByName(n).Length > 0);
+    public static RunningGames Games => new(Path.Combine(Data, "running-games.json"));
+
+    public static bool Running(string mode) => Games.Any(mode, mode == WiiCompiledMode ? WiiCompiledExecutable : null);
 
     public static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
 
@@ -776,10 +778,12 @@ public sealed class HnsLauncherPage : UserControl
     static Task DownloadAsset(Asset asset, string path, IProgress<HnsDownloadProgress> progress, CancellationToken cancellationToken) =>
         HnsState.Download(asset, path, progress, cancellationToken);
 
-    void Idle()
+    // Each mode has its own files and save, so only a game of the same one is in the way.
+    void Idle(string? mode = null)
     {
-        if (HnsState.Running())
-            throw new IOException("Close HNS Plus and Dolphin before changing files or Miis.");
+        mode ??= HnsState.Config.Mode;
+        if (HnsState.Running(mode))
+            throw new IOException($"HNS Plus is still open in {mode}. Close it first, its files and Miis are in use.");
     }
 
     async Task Home()
@@ -834,7 +838,6 @@ public sealed class HnsLauncherPage : UserControl
     async Task SelectWiiCompiled()
     {
         Save();
-        Idle();
         HnsState.Config.Mode = HnsState.WiiCompiledMode;
         mode.SelectedItem = HnsState.WiiCompiledMode;
         services.GetRequiredService<ISettingsManager>().ENABLE_RECOMP.Set(true);
@@ -978,7 +981,10 @@ public sealed class HnsLauncherPage : UserControl
                 new ProcessStartInfo(executable) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(executable) }
             );
             if (process != null)
+            {
+                HnsState.Games.Add(process, HnsState.WiiCompiledMode);
                 liveWatch?.Invoke(process);
+            }
         }
         else
         {
@@ -1007,7 +1013,10 @@ public sealed class HnsLauncherPage : UserControl
                 p.ArgumentList.Add(a);
             var process = Process.Start(p);
             if (process != null)
+            {
+                HnsState.Games.Add(process, HnsState.DolphinMode);
                 liveWatch?.Invoke(process);
+            }
         }
         SetStatus("HNS Plus started." + skinStatus);
         await Task.CompletedTask;
@@ -1055,7 +1064,7 @@ public sealed class HnsLauncherPage : UserControl
     async Task Install()
     {
         Save();
-        Idle();
+        Idle(HnsState.WiiCompiledMode);
         if (!File.Exists(HnsState.Config.Iso))
             throw new IOException("Choose your ISO or WBFS first.");
         if (Path.GetExtension(HnsState.Config.Iso).ToLowerInvariant() is not (".iso" or ".wbfs"))
@@ -1243,7 +1252,7 @@ public sealed class HnsLauncherPage : UserControl
                         update = await Task.Run(
                             () => HnsIncrementalBuild.Prepare(live, stage, cancellation.Token, release.Setup.Sha256, reusedTools)
                         );
-                        Idle();
+                        Idle(HnsState.WiiCompiledMode);
                         update?.Activate();
                     }
                 }
@@ -1252,7 +1261,7 @@ public sealed class HnsLauncherPage : UserControl
                     update?.Dispose();
                     update = null;
                     cancellation.Token.ThrowIfCancellationRequested();
-                    Idle();
+                    Idle(HnsState.WiiCompiledMode);
                     Report("Preparing clean build", "The old cache cannot be reused. Preparing fresh inputs.", 35);
                     HnsIncrementalBuild.Quarantine(stage);
                     await StageSetup();
