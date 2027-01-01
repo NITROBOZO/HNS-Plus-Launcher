@@ -13,7 +13,8 @@ public interface IModsLaunchService
         string targetFolderPath,
         bool clearTargetFolderWhenNoEnabledMods = false,
         IProgress<ModOperationProgress>? progress = null,
-        Func<OperationResult>? onValidated = null
+        Func<OperationResult>? onValidated = null,
+        Func<Mod, string, bool>? include = null
     );
 }
 
@@ -25,7 +26,8 @@ public sealed class ModsLaunchService(IModManager modManager, IFileSystem fileSy
         string targetFolderPath,
         bool clearTargetFolderWhenNoEnabledMods = false,
         IProgress<ModOperationProgress>? progress = null,
-        Func<OperationResult>? onValidated = null
+        Func<OperationResult>? onValidated = null,
+        Func<Mod, string, bool>? include = null
     )
     {
         var mods = modManager.Mods.Where(mod => mod.IsEnabled).Reverse().ToArray();
@@ -49,7 +51,7 @@ public sealed class ModsLaunchService(IModManager modManager, IFileSystem fileSy
 
             foreach (var file in files.Value)
             {
-                if (!ShouldCopyFile(mod, file))
+                if (!ShouldCopyFile(mod, file) || include?.Invoke(mod, file) == false)
                     continue;
 
                 var relativePath = GetLaunchPatchFileName(mod, file);

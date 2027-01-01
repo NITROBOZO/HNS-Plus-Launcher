@@ -9,7 +9,14 @@ namespace WheelWizard.HnsPlus;
 
 // HNS uses Riivolution on both runtimes. Resolve Pulsar's per-member overrides
 // before boot, using the player's own disc and the installed HNS overlay.
-public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, IGameBaselineStore index, ISzsArchiveDecoder decoder)
+public sealed class HnsPatches(
+    IModsLaunchService mods,
+    IDiscImageService disc,
+    IGameBaselineStore index,
+    ISzsArchiveDecoder decoder,
+    IModManager manager,
+    IModPaths paths
+)
 {
     static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
     public static string Manual => Path.Combine(HnsState.Data, "Patches");
@@ -27,16 +34,30 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 or KeyNotFoundException;
 
     internal const string Generated = "HnsLauncherPatches";
+    static readonly string[] GameFolders = ["race", "scene", "sound", "demo", "contents", "thp", "boot", "hbm"];
 
     public async Task Prepare(string root, string xml, string iso, string manual)
     {
         string work = Directory.CreateTempSubdirectory("HnsPatches-").FullName;
         try
         {
-            var result = await mods.PrepareModsForLaunch(work);
+            bool pulsar = Path.GetFileName(xml) == "HNSPulsar.xml";
+            // An older game does not look into folders. It gets one mod for each character.
+            var folders = pulsar && HnsPulsar.ReadsModFolders(root) ? await Task.Run(() => CharacterMods.Find(manager, paths)) : [];
+            var apart = folders.Select(f => f.Mod).ToHashSet(Names);
+            var result = await mods.PrepareModsForLaunch(
+                work,
+                include: (mod, file) =>
+                    !pulsar
+                    || !CharacterMods.IsUseless(file)
+                        && !(
+                            apart.Contains(mod.Title)
+                            && (CharacterMods.Belongs(file) || CharacterMods.IsUnused(Path.Combine(paths.RootFolderPath, mod.Title), file))
+                        )
+            );
             if (result.IsFailure)
                 throw new IOException(result.Error.Message);
-            await Task.Run(() => Apply(root, xml, iso, manual, work));
+            await Task.Run(() => Apply(root, xml, iso, manual, work, folders));
         }
         finally
         {
@@ -63,6 +84,18 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         return result;
     }
 
+    // The drive, from any folder on it that somebody may take for the right one.
+    public static string? DriveRoot(string chosen)
+    {
+        for (var at = new DirectoryInfo(chosen); at != null; at = at.Parent)
+            if (HnsPulsar.Complete(at.FullName))
+                return at.FullName;
+        for (var at = new DirectoryInfo(chosen); at != null; at = at.Parent)
+            if (File.Exists(Path.Combine(at.FullName, "riivolution", "HNS-Plus.xml")))
+                return at.FullName;
+        return null;
+    }
+
     public Task Export(string destination, string iso, string manual)
     {
         // The game itself reads the loose files on the drive, this adds the launcher's.
@@ -80,7 +113,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         return Prepare(Path.Combine(destination, "hns"), xml, iso, manual);
     }
 
-    void Apply(string root, string xml, string iso, string manual, string work)
+    void Apply(string root, string xml, string iso, string manual, string work, List<CharacterMods.Folder> folders)
     {
         var document = XDocument.Load(xml);
         var built = document.Descendants("folder").FirstOrDefault(f => (string?)f.Attribute("disc") == "/hns/built");
@@ -103,7 +136,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 .OrderBy(p => p, StringComparer.Ordinal)
                 .Concat(Files(work).OrderBy(p => p, StringComparer.Ordinal))
                 .OrderByDescending(Priority);
-            Build(root, iso, staging, sources, manual, standalone, pulsar);
+            Build(root, iso, staging, sources, manual, standalone, pulsar, folders);
             ValidateCourses(root, iso, staging, Path.Combine(root, pulsar ? "../Tracks" : "Courses"));
             bool active = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories).Any();
             if (!active && existing.Count == 0 && !File.Exists(Path.Combine(output, ".hns-owned")))
@@ -261,7 +294,16 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
         return new FileInfo(kept).Length > 0 ? kept : null;
     }
 
-    void Build(string root, string iso, string staging, IEnumerable<string> files, string manual, bool standalone, bool pulsar)
+    void Build(
+        string root,
+        string iso,
+        string staging,
+        IEnumerable<string> files,
+        string manual,
+        bool standalone,
+        bool pulsar,
+        List<CharacterMods.Folder> folders
+    )
     {
         var changes = new Dictionary<string, List<KeyValuePair<string, byte[]>>>(Names);
         var sounds = new List<(string Name, byte[] Bytes)>();
@@ -386,9 +428,40 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
             // The game offers the setting when this folder has something in it.
             File.WriteAllText(Path.Combine(small, "about.txt"), "Smaller copies of large models, made by the launcher.");
             foreach (var folder in new[] { "MyStuff", "My Stuff" })
-            foreach (var path in Files(Path.Combine(root, folder)))
-                if (Smaller(path) is { } smaller)
-                    File.Copy(smaller, Path.Combine(mine, Path.GetFileName(path)), true);
+            {
+                string top = Path.Combine(root, folder);
+                foreach (var path in Files(top))
+                {
+                    if (CharacterMods.IsUnused(top, path) || Smaller(path) is not { } smaller)
+                        continue;
+                    // A mod with a folder of its own has its copies in one of the same name.
+                    string[] steps = Path.GetRelativePath(top, path).Split(Path.DirectorySeparatorChar);
+                    string to =
+                        steps.Length > 1 && !(steps.Length > 2 && GameFolders.Contains(steps[0], Names))
+                            ? Path.Combine(mine, steps[0])
+                            : mine;
+                    Directory.CreateDirectory(to);
+                    File.Copy(smaller, Path.Combine(to, Path.GetFileName(path)), true);
+                }
+            }
+            foreach (var folder in folders)
+            {
+                Directory.CreateDirectory(Path.Combine(staging, folder.Name));
+                Directory.CreateDirectory(Path.Combine(small, folder.Name));
+            }
+            Parallel.ForEach(
+                folders.SelectMany(f => f.Files, (f, path) => (f.Name, path)),
+                file =>
+                {
+                    // The game compares these in small letters.
+                    string name = Path.GetFileName(file.path);
+                    if (!LooseSound(name) && !name.EndsWith(".revo_kart.szs", StringComparison.OrdinalIgnoreCase))
+                        name = name.ToLowerInvariant().Replace("_bt.", "_BT.");
+                    File.Copy(file.path, Path.Combine(staging, file.Name, name), true);
+                    if (Smaller(file.path) is { } smaller)
+                        File.Copy(smaller, Path.Combine(small, file.Name, name), true);
+                }
+            );
         }
         Parallel.ForEach(
             whole,

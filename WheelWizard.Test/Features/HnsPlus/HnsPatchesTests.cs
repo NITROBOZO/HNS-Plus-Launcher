@@ -16,7 +16,8 @@ public class HnsPatchesTests : IDisposable
     readonly IModPaths paths = Substitute.For<IModPaths>();
     readonly Testably.Abstractions.RealFileSystem fs = new();
 
-    HnsPatches Service() => new(new ModsLaunchService(manager, fs, paths), new DiscImageService(fs), new GameBaselineStore(), codec);
+    HnsPatches Service() =>
+        new(new ModsLaunchService(manager, fs, paths), new DiscImageService(fs), new GameBaselineStore(), codec, manager, paths);
 
     public void Dispose() => Directory.Delete(temp, true);
 
@@ -88,6 +89,33 @@ public class HnsPatchesTests : IDisposable
             HnsPatches.SmallModels = kept;
             await Service().Export(pack, "", Path.Combine(temp, "none"));
         }
+    }
+
+    // The player's own mods onto a copy of a card.
+    [Fact]
+    public async Task LocalExport()
+    {
+        if (
+            Environment.GetEnvironmentVariable("HNS_TEST_CARD") is not string card
+            || Environment.GetEnvironmentVariable("HNS_TEST_MODS") is not string folder
+        )
+            return;
+        paths.RootFolderPath.Returns(folder);
+        int order = 0;
+        manager.Mods.Returns(
+            [
+                .. Directory
+                    .GetDirectories(folder)
+                    .Select(d => new Mod
+                    {
+                        Title = Path.GetFileName(d),
+                        IsEnabled = true,
+                        Priority = ++order,
+                    }),
+            ]
+        );
+        await Service().Export(card, Environment.GetEnvironmentVariable("HNS_TEST_ISO") ?? "", Path.Combine(temp, "none"));
+        Assert.NotEmpty(Directory.GetFiles(Path.Combine(HnsPulsar.Hns(card), HnsPatches.Generated), "*", SearchOption.AllDirectories));
     }
 
     [Fact]

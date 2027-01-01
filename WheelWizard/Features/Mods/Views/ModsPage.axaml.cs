@@ -348,26 +348,51 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
         if (exportingPatches)
             return;
         exportingPatches = true;
+        ProgressWindow? busy = null;
         try
         {
-            var folders = await FilePicker.SelectFolderAsync("Select HNS Plus root on SD, USB or Dolphin");
-            if (folders.FirstOrDefault()?.Path is not { IsFile: true } target)
+            var folders = await FilePicker.SelectFolderAsync("Select your SD card or USB drive with HNS Plus");
+            if (folders.Count == 0)
                 return;
+            // Not every folder has a path that is a file's address, a drive has none.
+            string chosen =
+                StoragePaths.TryResolveLocalPath(folders[0])
+                ?? throw new System.IO.IOException("This folder cannot be used. Choose the drive of your SD card or USB drive.");
+            string root =
+                HnsPlus.HnsPatches.DriveRoot(chosen)
+                ?? throw new System.IO.IOException(
+                    $"HNS Plus is not in {chosen}. Choose the drive that has the folders HNSPulsar and riivolution, or copy HNS Plus onto it first."
+                );
+            busy = new ProgressWindow("Export").SetGoal("Copying your mods to " + root).SetIndeterminate(true);
+            busy.Show();
             var patches = Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<HnsPlus.HnsPatches>(
                 skinServices ?? throw new InvalidOperationException("Launcher services unavailable.")
             );
-            await patches.Export(target.LocalPath, HnsPlus.HnsState.Config.Iso, HnsPlus.HnsPatches.Manual);
+            await patches.Export(root, HnsPlus.HnsState.Config.Iso, HnsPlus.HnsPatches.Manual);
+            bool old = HnsPlus.HnsPulsar.Complete(root) && !HnsPlus.HnsPulsar.ReadsModFolders(HnsPlus.HnsPulsar.Hns(root));
+            int count = ModManagerService.Mods.Count(m => m.IsEnabled);
+            busy.Close();
+            busy = null;
             new MessageBoxWindow()
-                .SetMessageType(MessageBoxWindow.MessageType.Message)
-                .SetTitleText("HNS Plus patches")
-                .SetInfoText("Export complete. Restart the game to load the updated patches." + patches.AudioNotice)
+                .SetMessageType(old ? MessageBoxWindow.MessageType.Warning : MessageBoxWindow.MessageType.Message)
+                .SetTitleText("Export complete")
+                .SetInfoText(
+                    $"{count} mods are on {root}. "
+                        + (
+                            old
+                                ? "This drive has an older HNS Plus. Copy the newest one onto it and export again, before that only one skin for each character works."
+                                : "In the game, L and R on the character page change the skin. On a Wii Remote it is the minus button."
+                        )
+                        + patches.AudioNotice
+                )
                 .Show();
         }
         catch (Exception ex)
         {
+            busy?.Close();
             new MessageBoxWindow()
-                .SetMessageType(MessageBoxWindow.MessageType.Message)
-                .SetTitleText("Patch export failed")
+                .SetMessageType(MessageBoxWindow.MessageType.Error)
+                .SetTitleText("Export failed")
                 .SetInfoText(ex.Message)
                 .Show();
         }

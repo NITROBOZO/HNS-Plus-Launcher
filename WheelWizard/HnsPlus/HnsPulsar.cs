@@ -112,6 +112,16 @@ public static class HnsPulsar
     public static string WindowsHns(string executable) =>
         IsPulsarBuild(executable) ? Hns(Path.GetDirectoryName(executable)!) : Path.Combine(Path.GetDirectoryName(executable)!, "hns");
 
+    // From 218 on the game takes every mod with a folder of its own. Its code has the name of the
+    // file where it keeps the choice. A WiiCompiled build has no such code beside it.
+    public static bool ReadsModFolders(string hns)
+    {
+        string code = Path.Combine(hns, "..", "Binaries", "Code.pul");
+        if (File.Exists(code))
+            return File.ReadAllBytes(code).AsSpan().IndexOf("hnslooks.dat"u8) >= 0;
+        return Version.TryParse(HnsState.Config.WiiCompiledModVersion, out var version) && version.Major >= 218;
+    }
+
     // A file of the disc that a WiiCompiled build has extracted already, or nothing.
     internal static string? Extracted(string root, string file)
     {

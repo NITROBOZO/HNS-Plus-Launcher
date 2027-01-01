@@ -153,7 +153,14 @@ public class HnsPulsarTests : IDisposable
         Put(hns, "My Stuff/5.brwsd", "player's sound");
         Put(hns, "Patches/6.brwsd", "player's patch");
         var disc = new DiscImageService(fs);
-        var service = new HnsPatches(new ModsLaunchService(manager, fs, paths), disc, new GameBaselineStore(), new SzsArchiveDecoder());
+        var service = new HnsPatches(
+            new ModsLaunchService(manager, fs, paths),
+            disc,
+            new GameBaselineStore(),
+            new SzsArchiveDecoder(),
+            manager,
+            paths
+        );
         await service.Prepare(hns, HnsPulsar.Xml(mod), "", manual);
         Assert.Equal(
             [".hns-owned", "163.brwsd", "7.0.brwav", "Bank.revo_kart.szs", "song.brstm"],
@@ -172,6 +179,85 @@ public class HnsPulsarTests : IDisposable
         Put(manual, "song.brstm", "music");
         await service.Export(mod, "", manual);
         Assert.True(File.Exists(Path.Combine(output, "song.brstm")));
+    }
+
+    [Theory]
+    [InlineData("the code with hnslooks.dat in it")]
+    [InlineData("the code of 217")]
+    public async Task ModsOfOneCharacterStayApart(string code)
+    {
+        string mod = Path.Combine(temp, "Mod"),
+            hns = HnsPulsar.Hns(mod),
+            output = Path.Combine(hns, "HnsLauncherPatches");
+        HnsPulsar.Install(Pack("1"), mod);
+        File.WriteAllText(Path.Combine(mod, "HNSPulsar/Binaries/Code.pul"), code);
+        paths.RootFolderPath.Returns(temp);
+        int order = 0;
+        manager.Mods.Returns(
+            [
+                .. new[] { "Teto: 2", "Miku", "Voices", "Globe" }.Select(t => new Mod
+                {
+                    Title = t.Replace(":", "é~"),
+                    IsEnabled = true,
+                    Priority = ++order,
+                }),
+            ]
+        );
+        Put(temp, "Tetoé~ 2/Teto/Race/LA_bike-rs.szs", "teto");
+        Put(temp, "Tetoé~ 2/Teto/Driver/rs_menu.brres", "teto menu");
+        Put(temp, "Tetoé~ 2/Teto/Award/rs.brres", "award");
+        Put(temp, "Tetoé~ 2/Icons/CSS.png", "picture");
+        Put(temp, "Miku/la_bike-rs-3.szs", "miku 3");
+        Put(temp, "Miku/la_bike-rs.szs", "miku");
+        Put(temp, "Miku/rs-allkart_BT.szs", "battle");
+        Put(temp, "Miku/Songs (Not Installation)/a.brstm", "music");
+        Put(temp, "Miku/globe.arc", "miku's globe");
+        Put(temp, "Miku/Miku.revo_kart.szs", "voice");
+        Put(temp, "Voices/163.brwsd", "sound");
+        Put(temp, "Globe/song.brstm", "song");
+        var service = new HnsPatches(
+            new ModsLaunchService(manager, fs, paths),
+            new DiscImageService(fs),
+            new GameBaselineStore(),
+            new SzsArchiveDecoder(),
+            manager,
+            paths
+        );
+        await service.Export(mod, "", Path.Combine(temp, "none"));
+        var files = Directory
+            .GetFiles(output, "*", SearchOption.AllDirectories)
+            .ToDictionary(
+                f => Path.GetRelativePath(output, f).Replace(Path.DirectorySeparatorChar, '/'),
+                File.ReadAllText,
+                StringComparer.OrdinalIgnoreCase
+            );
+        Assert.Equal("sound", files["163.brwsd"]);
+        Assert.Equal("song", files["song.brstm"]);
+        Assert.Equal("miku's globe", files["globe.arc"]);
+        Assert.DoesNotContain(files.Keys, f => f.EndsWith(".png"));
+        if (code.EndsWith("217"))
+        {
+            Assert.Equal("teto", files["LA_bike-rs.szs"]);
+            Assert.DoesNotContain(files.Keys, f => f.Contains('~'));
+            return;
+        }
+        Assert.Equal(
+            [
+                "01~Tetoe- 2/la_bike-rs.szs",
+                "01~Tetoe- 2/rs_menu.brres",
+                "02~Miku/Miku.revo_kart.szs",
+                "02~Miku/la_bike-rs-3.szs",
+                "02~Miku/la_bike-rs.szs",
+                "02~Miku/rs-allkart_BT.szs",
+            ],
+            files.Keys.Where(f => f.Contains('~')).Order(StringComparer.Ordinal)
+        );
+        Assert.Equal("miku", files["02~Miku/la_bike-rs.szs"]);
+        Assert.DoesNotContain("a.brstm", files.Keys);
+        // Any folder on the card leads to it.
+        Assert.Equal(mod, HnsPatches.DriveRoot(Path.Combine(hns, "My Stuff")));
+        Assert.Equal(mod, HnsPatches.DriveRoot(mod));
+        Assert.Null(HnsPatches.DriveRoot(temp));
     }
 
     [Fact]
@@ -197,7 +283,9 @@ public class HnsPulsarTests : IDisposable
             new ModsLaunchService(manager, fs, paths),
             new DiscImageService(fs),
             new GameBaselineStore(),
-            new SzsArchiveDecoder()
+            new SzsArchiveDecoder(),
+            manager,
+            paths
         );
         string mine = Path.Combine(Directory.CreateDirectory(Path.Combine(hns, "My Stuff")).FullName, "hc1.szs");
         File.WriteAllBytes(mine, Track(1));
