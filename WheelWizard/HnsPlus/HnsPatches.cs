@@ -105,7 +105,7 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
                 .OrderByDescending(Priority);
             Build(root, iso, staging, sources, manual, standalone, pulsar);
             ValidateCourses(root, iso, staging, Path.Combine(root, pulsar ? "../Tracks" : "Courses"));
-            bool active = Directory.EnumerateFiles(staging).Any();
+            bool active = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories).Any();
             if (!active && existing.Count == 0 && !File.Exists(Path.Combine(output, ".hns-owned")))
                 return;
             existing.Remove();
@@ -375,17 +375,29 @@ public sealed class HnsPatches(IModsLaunchService mods, IDiscImageService disc, 
             );
         }
 
-        // The game reads its own My Stuff folder. A smaller copy here comes before a large file there.
-        if (pulsar && HnsState.Config.ShrinkModels)
+        // A large model goes in as it is, with a smaller copy in a folder of its own. The game's
+        // setting Smaller Models decides which of the two it loads. It reads My Stuff by itself.
+        string small = Path.Combine(staging, "small"),
+            mine = Path.Combine(staging, "mine");
+        if (pulsar)
+        {
+            Directory.CreateDirectory(small);
+            Directory.CreateDirectory(mine);
+            // The game offers the setting when this folder has something in it.
+            File.WriteAllText(Path.Combine(small, "about.txt"), "Smaller copies of large models, made by the launcher.");
             foreach (var folder in new[] { "MyStuff", "My Stuff" })
             foreach (var path in Files(Path.Combine(root, folder)))
-                if (ModelShrinker.Handles(Path.GetFileName(path)) && !whole.ContainsKey(Path.GetFileName(path)))
-                    if (Smaller(path) is { } smaller)
-                        File.Copy(smaller, Path.Combine(staging, Path.GetFileName(path)), true);
+                if (Smaller(path) is { } smaller)
+                    File.Copy(smaller, Path.Combine(mine, Path.GetFileName(path)), true);
+        }
         Parallel.ForEach(
             whole,
             file =>
-                File.Copy((HnsState.Config.ShrinkModels ? Smaller(file.Value) : null) ?? file.Value, Path.Combine(staging, file.Key), true)
+            {
+                File.Copy(file.Value, Path.Combine(staging, file.Key), true);
+                if (pulsar && Smaller(file.Value) is { } smaller)
+                    File.Copy(smaller, Path.Combine(small, file.Key), true);
+            }
         );
         foreach (var (tag, list) in changes)
         {

@@ -165,7 +165,8 @@ public class HnsPulsarTests : IDisposable
         manager.Mods.Returns([]);
         Directory.Delete(manual, true);
         await service.Prepare(hns, HnsPulsar.Xml(mod), "", manual);
-        Assert.False(Directory.Exists(output) && Directory.EnumerateFiles(output).Any());
+        // Only what makes the game offer its setting for smaller models.
+        Assert.Equal([".hns-owned"], Directory.GetFiles(output).Select(Path.GetFileName));
         Assert.Equal("player's sound", File.ReadAllText(Path.Combine(hns, "My Stuff/5.brwsd")));
         // The same on a drive for a Wii.
         Put(manual, "song.brstm", "music");

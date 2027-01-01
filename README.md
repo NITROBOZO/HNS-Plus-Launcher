@@ -22,7 +22,7 @@ Compatible WiiCompiled updates are optional under Settings > WiiCompiled. See th
 ## Customization
 
 - **Patches** supports imported mods, enable switches and priority ordering. The arrow beside Browse opens the manual Patches and My Stuff folders.
-- **Shrink large models** makes smaller copies of character models that are over the sharing limit when you press Play. It never changes your own files. `ModelShrinker.cs` drops unused textures, stores numbers compactly, and only then reduces textures and triangles.
+- **Smaller Models**, a setting in the game, loads smaller copies of character models. The launcher makes smaller copies of character models that are over the sharing limit when you press Play. It never changes your own files. They go into `HnsLauncherPatches/small` and `mine`. `ModelShrinker.cs` drops unused textures, stores numbers compactly, and only then reduces textures and triangles.
 - Manual Patches are shared. My Stuff is separate for each runtime. Restart the game through the launcher to apply changes.
 - For WiiCompiled the launcher can link a compatible local Retro Rewind 4.2.6 trophy theme. Without it, HNS Plus uses fallback icons.
 - Use the Miis page to manage your local Miis. Close the game before editing player data.

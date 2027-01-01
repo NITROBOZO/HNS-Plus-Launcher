@@ -109,7 +109,6 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
         ModPatchConversionService = modPatchConversionService;
         ModManagerService = modManagerService;
         InitializeComponent();
-        ShrinkModelsCheckbox.IsChecked = HnsPlus.HnsState.Config.ShrinkModels;
         GridViewOption.IconData = GridViewOption.IconData!.GetWidenedGeometry(
             new Pen(Brushes.White, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round)
         );
@@ -253,12 +252,6 @@ public partial class ModsPage : UserControl, INotifyPropertyChanged
     private void UpdateEnableAllCheckboxState()
     {
         EnableAllCheckbox.IsChecked = !ModManager.Mods.Select(mod => mod.IsEnabled).Contains(false);
-    }
-
-    private void ShrinkModels_Click(object? sender, RoutedEventArgs e)
-    {
-        HnsPlus.HnsState.Config.ShrinkModels = ShrinkModelsCheckbox.IsChecked == true;
-        HnsPlus.HnsState.Save();
     }
 
     private void BrowseMod_Click(object sender, RoutedEventArgs e)

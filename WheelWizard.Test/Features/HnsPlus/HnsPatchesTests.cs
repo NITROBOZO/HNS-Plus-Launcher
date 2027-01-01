@@ -64,18 +64,27 @@ public class HnsPatchesTests : IDisposable
                 f => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)))
             );
             await Service().Export(pack, "", models);
-            Assert.All(source, f => Assert.InRange(new FileInfo(Path.Combine(output, Path.GetFileName(f))).Length, 100_000, 448 * 1024));
+            Assert.All(
+                source,
+                f =>
+                    Assert.Equal(
+                        before[f],
+                        Convert.ToHexString(
+                            System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(output, Path.GetFileName(f))))
+                        )
+                    )
+            );
+            Assert.All(
+                source,
+                f => Assert.InRange(new FileInfo(Path.Combine(output, "small", Path.GetFileName(f))).Length, 100_000, 448 * 1024)
+            );
             Assert.All(
                 before,
                 f => Assert.Equal(f.Value, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f.Key))))
             );
-            HnsState.Config.ShrinkModels = false;
-            await Service().Export(pack, "", models);
-            Assert.All(source, f => Assert.Equal(new FileInfo(f).Length, new FileInfo(Path.Combine(output, Path.GetFileName(f))).Length));
         }
         finally
         {
-            HnsState.Config.ShrinkModels = true;
             HnsPatches.SmallModels = kept;
             await Service().Export(pack, "", Path.Combine(temp, "none"));
         }

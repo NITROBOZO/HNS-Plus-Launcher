@@ -43,7 +43,6 @@ public class HnsConfig
     public string ManagedExecutable { get; set; } = "";
 
     // Character models too large to share get a smaller copy for the game.
-    public bool ShrinkModels { get; set; } = true;
 }
 
 public class Asset
