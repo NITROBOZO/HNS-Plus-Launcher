@@ -75,7 +75,7 @@
                         <components:SplitButtonItem Header="Remove uploaded models" IconData="{StaticResource FileImport}" Click="StopSync_Click" />
                         <components:SplitButtonItem Header="Remove local skin pack" IconData="{StaticResource FileImport}" Click="DisableSkins_Click" />
                         <components:SplitButtonItem Header="Open My Stuff" IconData="{StaticResource FileImport}" Click="OpenMyStuff_Click" />
-                        <components:SplitButtonItem Header="Export patches to Wii or Riivolution" IconData="{StaticResource FileImport}" Click="ExportHns_Click" />
+                        <components:SplitButtonItem Header="Export mods and smaller models to Wii" IconData="{StaticResource FileImport}" Click="ExportHns_Click" />
                         <components:SplitButtonItem Header="Open Patches folder" IconData="{StaticResource FileImport}" Click="OpenPatches_Click" />
                     </MenuFlyout>
                 </components:SplitButton.Flyout>
@@ -97,7 +97,7 @@
                         <components:SplitButtonItem Header="Remove uploaded models" IconData="{StaticResource FileImport}" Click="StopSync_Click" />
                         <components:SplitButtonItem Header="Remove local skin pack" IconData="{StaticResource FileImport}" Click="DisableSkins_Click" />
                         <components:SplitButtonItem Header="Open My Stuff" IconData="{StaticResource FileImport}" Click="OpenMyStuff_Click" />
-                        <components:SplitButtonItem Header="Export patches to Wii or Riivolution" IconData="{StaticResource FileImport}" Click="ExportHns_Click" />
+                        <components:SplitButtonItem Header="Export mods and smaller models to Wii" IconData="{StaticResource FileImport}" Click="ExportHns_Click" />
                         <components:SplitButtonItem Header="Open Patches folder" IconData="{StaticResource FileImport}" Click="OpenPatches_Click" />
                     </MenuFlyout>
                 </components:SplitButton.Flyout>
