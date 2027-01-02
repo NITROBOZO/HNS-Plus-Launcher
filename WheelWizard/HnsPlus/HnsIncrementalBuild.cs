@@ -99,7 +99,11 @@ internal sealed class HnsIncrementalBuild : IDisposable
         // Keep timestamps only for byte-identical verified inputs. A touched
         // header otherwise invalidates every translated object in Ninja.
         var options = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 4 };
-        foreach (var tree in reusedTools ? new[] { "runtime", "aurora-main" } : new[] { "runtime", "aurora-main", "Launcher/artifacts" })
+        foreach (
+            var tree in new[] { "runtime", "aurora-main", "prebuilt", reusedTools ? "" : "Launcher/artifacts" }.Where(t =>
+                t.Length > 0 && Directory.Exists(Path.Combine(staged, t))
+            )
+        )
         {
             Parallel.ForEach(
                 Directory.EnumerateFiles(Path.Combine(staged, tree), "*", SearchOption.AllDirectories),
@@ -113,8 +117,21 @@ internal sealed class HnsIncrementalBuild : IDisposable
             );
         }
 
+        // The disc never changes, and the compiler replaces its objects instead of writing into them. So both can share
+        // their files with the backup, instead of copying four gigabytes.
         foreach (string tree in new[] { "Assets", "generated", "build-win" })
-            CopyTree(Path.Combine(live, tree), Path.Combine(staged, tree), token, tree == "build-win");
+            CopyTree(
+                Path.Combine(live, tree),
+                Path.Combine(staged, tree),
+                token,
+                tree == "build-win",
+                tree switch
+                {
+                    "Assets" => static path => Path.GetFileName(Path.GetDirectoryName(path)) != "Assets",
+                    "build-win" => static path => Path.GetExtension(path).ToLowerInvariant() is ".obj" or ".a" or ".pch",
+                    _ => null,
+                }
+            );
         foreach (string name in new[] { "hns/My Stuff", "HNSPulsar/hns/My Stuff", "HNSPulsar/hns/MyStuff", "HNSPulsar/hns/Patches" })
         {
             string custom = Path.Combine(live, "build-win", name);
@@ -122,13 +139,16 @@ internal sealed class HnsIncrementalBuild : IDisposable
                 CopyTree(custom, Path.Combine(staged, "build-win", name), token);
         }
         token.ThrowIfCancellationRequested();
-        return new HnsIncrementalBuild(live, staged)
-        {
-            ReusesTranslation = HnsIncrementalTranslation.Prepare(live, staged, setupHash, token),
-        };
+        bool reuses = HnsIncrementalTranslation.Prepare(live, staged, setupHash, token);
+        // Newer setups decide by themselves in build.ps1 whether the base game would be translated the same way.
+        if (!reuses && File.Exists(Path.Combine(live, "generated-online/base.stamp")))
+            foreach (string tree in new[] { "generated-online", "build/base-online" })
+                if (Directory.Exists(Path.Combine(live, tree)) && !Directory.Exists(Path.Combine(staged, tree)))
+                    CopyTree(Path.Combine(live, tree), Path.Combine(staged, tree), token);
+        return new HnsIncrementalBuild(live, staged) { ReusesTranslation = reuses };
     }
 
-    private static void CopyTree(string from, string to, CancellationToken token, bool output = false)
+    private static void CopyTree(string from, string to, CancellationToken token, bool output = false, Func<string, bool>? shared = null)
     {
         if ((File.GetAttributes(from) & FileAttributes.ReparsePoint) != 0)
             throw new IOException("Linked cache directory. Use a fresh build.");
@@ -142,8 +162,8 @@ internal sealed class HnsIncrementalBuild : IDisposable
                 throw new IOException("Linked cache file. Use a fresh build.");
             string target = Path.Combine(to, item.Name);
             if (item is DirectoryInfo)
-                CopyTree(item.FullName, target, token);
-            else
+                CopyTree(item.FullName, target, token, shared: shared);
+            else if (shared?.Invoke(item.FullName) != true || !HnsToolCache.TryLink(target, item.FullName))
                 File.Copy(item.FullName, target);
         }
     }
@@ -226,8 +246,23 @@ internal sealed class HnsIncrementalBuild : IDisposable
 
     internal void Commit()
     {
-        Move(backup, live + ".previous-" + Guid.NewGuid().ToString("N")[..8]);
+        string kept = live + ".previous-" + Guid.NewGuid().ToString("N")[..8];
+        Move(backup, kept);
         active = false;
+        DropOlder(kept);
+    }
+
+    // One step back is enough. Every update left a whole game behind.
+    private void DropOlder(string kept)
+    {
+        string home = Path.GetFileName(live);
+        foreach (string old in Directory.EnumerateDirectories(Path.GetDirectoryName(live)!, home + ".previous-*").ToList())
+            if (
+                !old.Equals(kept, StringComparison.OrdinalIgnoreCase)
+                && Regex.IsMatch(Path.GetFileName(old), "^" + Regex.Escape(home) + @"\.previous-[0-9a-f]{8}$")
+                && (File.GetAttributes(old) & FileAttributes.ReparsePoint) == 0
+            )
+                HnsToolCache.TryDelete(() => Directory.Delete(old, true));
     }
 
     public void Dispose()

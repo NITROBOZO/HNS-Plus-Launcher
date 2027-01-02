@@ -264,7 +264,8 @@ public static class HnsState
         Asset asset,
         string path,
         IProgress<HnsDownloadProgress>? progress = null,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<string>? earlier = null
     )
     {
         if (PortableBuild && IsLocalAsset(asset.Url))
@@ -300,6 +301,11 @@ public static class HnsState
         if (directory is null)
             throw new IOException("Download path has no parent directory.");
         Directory.CreateDirectory(directory);
+        if (
+            earlier is { Count: > 0 }
+            && await HnsZipDelta.TryAsync(HnsZipDelta.FromServer(Http, uri), asset.Sha256!, earlier, fullPath, progress, cancellationToken)
+        )
+            return;
         string temporaryPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".part";
         try
         {
@@ -741,7 +747,7 @@ public sealed class HnsLauncherPage : UserControl
         }
     }
 
-    async Task DownloadAsset(Asset asset, string path, string title)
+    async Task DownloadAsset(Asset asset, string path, string title, IReadOnlyList<string>? earlier = null)
     {
         using var cancellation = new CancellationTokenSource();
         var window = new ProgressWindow(title).SetGoal(title).SetIndeterminate();
@@ -766,7 +772,7 @@ public sealed class HnsLauncherPage : UserControl
         });
         try
         {
-            await DownloadAsset(asset, path, progress, cancellation.Token);
+            await DownloadAsset(asset, path, progress, cancellation.Token, earlier);
         }
         finally
         {
@@ -775,8 +781,31 @@ public sealed class HnsLauncherPage : UserControl
         }
     }
 
-    static Task DownloadAsset(Asset asset, string path, IProgress<HnsDownloadProgress> progress, CancellationToken cancellationToken) =>
-        HnsState.Download(asset, path, progress, cancellationToken);
+    static Task DownloadAsset(
+        Asset asset,
+        string path,
+        IProgress<HnsDownloadProgress> progress,
+        CancellationToken cancellationToken,
+        IReadOnlyList<string>? earlier = null
+    ) => HnsState.Download(asset, path, progress, cancellationToken, earlier);
+
+    // The mod's last ZIP stays, as nearly all of the next one is in it. Older launchers left some too.
+    static string LastMod => Path.Combine(HnsState.Data, "LastMod.zip");
+
+    static IReadOnlyList<string> EarlierMods() =>
+        [LastMod, .. Directory.EnumerateFiles(HnsState.Data, "HNS-Plus-2*.zip").OrderDescending().Take(3)];
+
+    static void KeepMod(string zip)
+    {
+        try
+        {
+            File.Move(zip, LastMod, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The next update downloads all of it.
+        }
+    }
 
     // Each mode has its own files and save, so only a game of the same one is in the way.
     void Idle(string? mode = null)
@@ -1045,12 +1074,13 @@ public sealed class HnsLauncherPage : UserControl
         {
             SetStatus("Downloading HNS Plus from GitHub Releases...");
             string zip = Path.Combine(temp, "mod.zip");
-            await DownloadAsset(pulsar.Mod, zip, "Downloading HNS Plus mod");
+            await DownloadAsset(pulsar.Mod, zip, "Downloading HNS Plus mod", EarlierMods());
             string unpack = Path.Combine(temp, "mod");
             await Task.Run(() => ZipFile.ExtractToDirectory(zip, unpack));
             if (HnsPulsar.Complete(unpack))
                 disc.CheckXml(HnsPulsar.Xml(unpack));
             await Task.Run(() => HnsPulsar.Install(unpack, HnsState.ModRoot));
+            KeepMod(zip);
             HnsState.Config.ModVersion = pulsar.ModVersion;
             HnsState.Save();
             SetStatus("HNS Plus " + pulsar.ModVersion + " installed. Everyone in a room needs this version.");
@@ -1148,7 +1178,13 @@ public sealed class HnsLauncherPage : UserControl
                     File.Delete(modZip);
             }
             if (!File.Exists(modZip))
-                await DownloadAsset(release.Mod, modZip, DownloadProgress("Downloading HNS Plus build source", 5, 12), cancellation.Token);
+                await DownloadAsset(
+                    release.Mod,
+                    modZip,
+                    DownloadProgress("Downloading HNS Plus build source", 5, 12),
+                    cancellation.Token,
+                    EarlierMods()
+                );
 
             bool reusedTools = false;
             async Task StageSetup()
@@ -1171,7 +1207,7 @@ public sealed class HnsLauncherPage : UserControl
                 string archive = await HnsToolCache.Archive(
                     buildRoot,
                     bundle,
-                    path => DownloadAsset(bundle, path, DownloadProgress(title, 18, 25), token),
+                    path => DownloadAsset(bundle, path, DownloadProgress(title, 18, 25), token, HnsToolCache.Archives(buildRoot)),
                     token
                 );
                 string goal = reusedTools ? "Preparing build files" : "Extracting compiler tools";
@@ -1304,7 +1340,8 @@ public sealed class HnsLauncherPage : UserControl
             services.GetRequiredService<ISettingsManager>().ENABLE_RECOMP.Set(true);
             Save();
             Report("WiiCompiled installed", "Your existing UserData, NAND, saves and My Stuff were preserved.", 100);
-            File.Delete(modZip);
+            KeepMod(modZip);
+            HnsToolCache.Prune(buildRoot);
             SetStatus("WiiCompiled is installed. Your existing UserData, NAND, saves and My Stuff were preserved. Press Play HNS Plus.");
         }
         finally

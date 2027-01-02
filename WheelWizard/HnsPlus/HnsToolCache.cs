@@ -26,6 +26,37 @@ internal static partial class HnsToolCache
         return Convert.ToHexString(await SHA256.HashDataAsync(stream, token)).Equals(expected, StringComparison.OrdinalIgnoreCase);
     }
 
+    internal static IReadOnlyList<string> Archives(string root)
+    {
+        string folder = Path.Combine(root, ".hns-cache");
+        return Directory.Exists(folder) && Plain(folder)
+            ? [.. Directory.EnumerateFiles(folder, "*.zip").OrderByDescending(File.GetLastWriteTimeUtc).Take(3)]
+            : [];
+    }
+
+    // Of the setup archives only the last ones help the next update. They were all kept before.
+    internal static void Prune(string root)
+    {
+        string folder = Path.Combine(root, ".hns-cache");
+        if (!Directory.Exists(folder) || !Plain(folder))
+            return;
+        foreach (string file in Directory.EnumerateFiles(folder, "*.zip").OrderByDescending(File.GetLastWriteTimeUtc).Skip(2).ToList())
+            if (Valid(Path.GetFileNameWithoutExtension(file)))
+                TryDelete(() => File.Delete(file));
+    }
+
+    internal static void TryDelete(Action delete)
+    {
+        try
+        {
+            delete();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // In use or not ours. The next update tries again.
+        }
+    }
+
     internal static async Task<bool> HasFullArchive(string root, Asset asset, CancellationToken token)
     {
         if (!Valid(asset.Sha256))
@@ -103,7 +134,7 @@ internal static partial class HnsToolCache
                 string launcher = Path.Combine(home, "Launcher");
                 if (!Plain(home) || !Directory.Exists(launcher) || !Plain(launcher))
                     continue;
-                if (Reuse(Path.Combine(launcher, "artifacts"), stage, expected, token))
+                if (Reuse(Path.Combine(launcher, "artifacts"), stage, expected, token, Path.Combine(root, ".hns-cache", "tools-seen.txt")))
                     return true;
             }
         }
@@ -127,9 +158,47 @@ internal static partial class HnsToolCache
         }
     }
 
+    private static string Glance(string source, List<string> files, string expected, CancellationToken token)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(Encoding.UTF8.GetBytes(expected.ToUpperInvariant() + "\n"));
+        foreach (string name in files)
+        {
+            token.ThrowIfCancellationRequested();
+            var info = new FileInfo(Path.Combine(source, name));
+            hash.AppendData(Encoding.UTF8.GetBytes($"{name}\0{info.Length}\0{info.LastWriteTimeUtc.Ticks}\n"));
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static bool Seen(string? file, string glance)
+    {
+        try
+        {
+            return file != null && File.Exists(file) && File.ReadAllLines(file).Contains(glance, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static void Remember(string? file, string glance)
+    {
+        if (file == null)
+            return;
+        TryDelete(() =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllLines(file, File.Exists(file) ? [glance, .. File.ReadAllLines(file).Take(3)] : [glance]);
+        });
+    }
+
+    internal static bool TryLink(string to, string from) => OperatingSystem.IsWindows() && Link(to, from, IntPtr.Zero) != 0;
+
     // Only immutable compiler/dependency inputs may be linked. Never link generated
     // code, installers, Ninja output or user files. Only publish a complete, verified tree.
-    internal static bool Reuse(string source, string stage, string? expected, CancellationToken token)
+    internal static bool Reuse(string source, string stage, string? expected, CancellationToken token, string? seen = null)
     {
         token.ThrowIfCancellationRequested();
         if (!Valid(expected) || !Directory.Exists(source))
@@ -142,21 +211,28 @@ internal static partial class HnsToolCache
         {
             if (!Plain(source))
                 return false;
-            using var tree = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var files = Files(source, token)
                 .Select(f => Path.GetRelativePath(source, f).Replace('\\', '/'))
                 .Order(StringComparer.Ordinal)
                 .ToList();
             if (files.Count == 0)
                 return false;
-            foreach (string name in files)
+            // Reading 17,000 files takes minutes with a virus scanner. Once they were right, it is enough that
+            // none of them has another size or time.
+            string quick = Glance(source, files, expected!, token);
+            if (!Seen(seen, quick))
             {
-                token.ThrowIfCancellationRequested();
-                using var input = File.OpenRead(Path.Combine(source, name));
-                tree.AppendData(Encoding.UTF8.GetBytes(name + "\0" + Convert.ToHexString(SHA256.HashData(input)) + "\n"));
+                using var tree = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                foreach (string name in files)
+                {
+                    token.ThrowIfCancellationRequested();
+                    using var input = File.OpenRead(Path.Combine(source, name));
+                    tree.AppendData(Encoding.UTF8.GetBytes(name + "\0" + Convert.ToHexString(SHA256.HashData(input)) + "\n"));
+                }
+                if (!Convert.ToHexString(tree.GetHashAndReset()).Equals(expected, StringComparison.OrdinalIgnoreCase))
+                    return false;
+                Remember(seen, quick);
             }
-            if (!Convert.ToHexString(tree.GetHashAndReset()).Equals(expected, StringComparison.OrdinalIgnoreCase))
-                return false;
             Directory.CreateDirectory(temp);
             var parents = new HashSet<string>();
             foreach (string name in files)
